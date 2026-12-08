@@ -2,7 +2,7 @@ Purpose: contribution rules for humans and agents on av-road-hazard: ground rule
 
 # Contributing
 
-Applies to every contributor, human or agent. See also [AGENTS.md](AGENTS.md), [BUILD_PLAN.md](BUILD_PLAN.md), [ENGINEERING.md](ENGINEERING.md).
+Applies to every contributor, human or agent. See also [AGENTS.md](AGENTS.md), [BUILD_PLAN.md](docs/archive/BUILD_PLAN.md), [ENGINEERING.md](ENGINEERING.md).
 
 ## Ground rules (every agent)
 
@@ -24,7 +24,7 @@ Source: BUILD_PLAN.md section 0.
 4. Every PR states which spec section it implements.
 5. A PR needs CI green and one review, from an agent or person that did not write it, checked against contract adherence, tests present, no hardcoded paths or secrets, and license boundaries. The other tool reviews (Claude PRs by Codex, Codex PRs by Claude). <!-- F:A-03 -->
 6. Branch protection (PRs required, CI required once CI exists) must be enabled before any agent starts, after the remote exists. <!-- F:A-07 -->
-7. Commit trailers follow each tool's attribution requirement: the Claude session adds `Co-Authored-By` and a session link; Codex has its own. <!-- F:A-11 -->
+7. Commit trailers: the Claude session adds no `Co-Authored-By` trailer unless the owner asks for one (owner decision, 2026-12-07); Codex follows its own attribution requirement. The README's "How this was built" section records AI assistance. <!-- F:A-11 -->
 8. Copying code from a source repo happens in separate commits, one per source repo, with the source repo and commit SHA in each message. See [ADR 0010](docs/adr/0010-source-ports-not-forks.md).
 
 ## Contract-change PRs

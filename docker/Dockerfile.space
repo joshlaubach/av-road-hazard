@@ -1,7 +1,8 @@
 # One container for a Hugging Face Space: the website on port 7860, the API behind it on 127.0.0.1:8000.
 # The site already forwards /api/* to the API (web/next.config.mjs), so a Space's single public port is enough.
 # Build from the repo root:  docker build -f docker/Dockerfile.space -t road-hazard-space .
-# Stubs by default (WITH_ML=0). Real models: --build-arg WITH_ML=1 and the weights in place (docs/DEPLOY.md).
+# No models by default (WITH_ML=0). Real models: --build-arg WITH_ML=1 and the weights in place (docs/DEPLOY.md).
+# At run time USE_STUBS must be set: 1 for demo mode (fixed sample answers), 0 for the real models.
 
 FROM node:25-slim AS web
 WORKDIR /web
@@ -50,7 +51,8 @@ COPY docker/space/start.sh /app/start.sh
 # Spaces run the container as user 1000. Nothing but the web cache and the weights folders is written.
 RUN useradd -m -u 1000 user && mkdir -p /app/checkpoints /app/classifier && chown -R user /app/web/.next /app/checkpoints /app/classifier
 USER user
-ENV USE_STUBS=1 PORT=7860
+# USE_STUBS is deliberately not set here: start.sh refuses to start until the deployment chooses.
+ENV PORT=7860
 EXPOSE 7860
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=5 \
   CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:7860/api/health', timeout=4)"

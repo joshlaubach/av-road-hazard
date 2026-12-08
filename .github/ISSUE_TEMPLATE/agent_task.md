@@ -24,6 +24,6 @@ labels: agent-task
 ## Acceptance tests
 
 ## Session instructions
-- Read the brief in `docs/agents/`, `fusion/schema.py`, and `docs/OPEN_QUESTIONS.md`.
+- Read the brief in `docs/archive/agents/`, `fusion/schema.py`, and `docs/OPEN_QUESTIONS.md`.
 - Branch `agent/<workstream>`; PR only.
 - One workstream per session; end with the handoff note in the PR description.

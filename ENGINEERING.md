@@ -78,4 +78,4 @@ Tests added or updated and passing; lint/type checks clean; config not code for 
 
 ---
 
-Related: [SPEC.md](SPEC.md), [BUILD_PLAN.md](BUILD_PLAN.md), [CONTRIBUTING.md](CONTRIBUTING.md), [docs/RUNBOOK.md](docs/RUNBOOK.md), [docs/EVALUATION.md](docs/EVALUATION.md), [docs/DATA_AND_LICENSES.md](docs/DATA_AND_LICENSES.md), [docs/adr/](docs/adr/).
+Related: [SPEC.md](SPEC.md), [BUILD_PLAN.md](docs/archive/BUILD_PLAN.md), [CONTRIBUTING.md](CONTRIBUTING.md), [docs/RUNBOOK.md](docs/RUNBOOK.md), [docs/EVALUATION.md](docs/EVALUATION.md), [docs/DATA_AND_LICENSES.md](docs/DATA_AND_LICENSES.md), [docs/adr/](docs/adr/).

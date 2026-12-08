@@ -47,7 +47,7 @@ frame ─► perception/ (Faster R-CNN)  ─► objects[]
 av-road-hazard/
   api/            # FastAPI app (main.py), request/response models, service pipeline
   common/         # config loader, JSON logging, debug dumps, progress bar, tracking, device, geometry, hashing (shared by all packages)
-  configs/        # YAML configs: default.yaml, fusion.yaml, defects_train.yaml, defects_review.yaml
+  configs/        # YAML configs: default.yaml, fusion.yaml, defects_train.yaml
   defects/        # road-masked tiling, tile labels and index, classifier model, training, inference, evaluation, mining
   docker/         # Dockerfile.api, docker-compose.yml, compose.gpu.yml
   docs/           # architecture, evaluation, runbook, sources and licenses; adr/ (decision records); agents/ (workstream briefs)
@@ -56,7 +56,7 @@ av-road-hazard/
   perception/     # COCO object detector: detector.py (pinned weights, hash-checked load), infer.py (detect()), labels.py; train.py only if the detector is ever fine-tuned (ADR 0014)
   rag/            # package placeholder; planned: embed.py, index.py, retrieve.py, llm.py (switchable)
   web/            # Next.js app (planned, not created yet)
-  tools/          # command-line tools run with python -m tools.NAME, e.g. export_openapi, fetch_detector, eval_detector, validate_annotations, review_nuscenes, overlay
+  tools/          # command-line tools run with python -m tools.NAME, e.g. export_openapi, fetch_detector, eval_detector, validate_annotations, overlay
   tests/          # unit, contract, integration, ml, data, e2e, defects, eval, fusion, perception, fixtures
   checkpoints/    # MANIFEST.json; model weights live here, never committed
   data/           # MANIFEST.json; datasets are local only, no data committed
@@ -142,4 +142,4 @@ Known confounds to report honestly: in v1.0-mini, night and Singapore location a
 
 ---
 
-Related: [BUILD_PLAN.md](BUILD_PLAN.md), [ENGINEERING.md](ENGINEERING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/EVALUATION.md](docs/EVALUATION.md), [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md), [docs/DATA_AND_LICENSES.md](docs/DATA_AND_LICENSES.md), [CONTRACT_CHANGELOG.md](CONTRACT_CHANGELOG.md), [docs/adr/](docs/adr/).
+Related: [BUILD_PLAN.md](docs/archive/BUILD_PLAN.md), [ENGINEERING.md](ENGINEERING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/EVALUATION.md](docs/EVALUATION.md), [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md), [docs/DATA_AND_LICENSES.md](docs/DATA_AND_LICENSES.md), [CONTRACT_CHANGELOG.md](CONTRACT_CHANGELOG.md), [docs/adr/](docs/adr/).

@@ -58,7 +58,7 @@ describe("arcSegments", () => {
 describe("scoreBand", () => {
   it("names the five zones of the gauge", () => {
     expect([0, 19, 20, 45, 79, 80, 100].map((s) => scoreBand(s).label)).toEqual([
-      "Calm", "Calm", "Low", "Moderate", "High", "Urgent", "Urgent",
+      "Very low", "Very low", "Low", "Moderate", "High", "Urgent", "Urgent",
     ]);
   });
 });

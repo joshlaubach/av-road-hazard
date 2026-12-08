@@ -25,7 +25,7 @@ describe("buildSteps", () => {
     expect(byId["skip"]?.text).toContain("more than 30%");
     expect(byId["skip"]?.text).toContain("That leaves 5 squares");
     expect(byId["guess"]?.text).toContain("2 squares were flagged");
-    expect(byId["guess"]?.text).toContain("pothole, at over 99%");
+    expect(byId["guess"]?.text).toContain("pothole, score above 0.99");
     expect(byId["merge"]?.text).toContain("2 flagged squares became 1 spot");
     expect(byId["score"]?.text).toContain("50 out of 100");
   });

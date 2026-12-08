@@ -2,7 +2,7 @@ Purpose: single operating manual that coding agents (Codex, Claude Code) read at
 
 # AGENTS.md
 
-Read this first. Then read your brief in `docs/agents/`. Details live in [BUILD_PLAN.md](BUILD_PLAN.md), [ENGINEERING.md](ENGINEERING.md), [SPEC.md](SPEC.md), [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md).
+Read this first. Historical workstream briefs are in `docs/archive/agents/`. Details live in [BUILD_PLAN.md](docs/archive/BUILD_PLAN.md), [ENGINEERING.md](ENGINEERING.md), [SPEC.md](SPEC.md), [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md).
 
 ## 1. Project in five lines, and repo map
 
@@ -31,7 +31,7 @@ docs/         architecture, environment, sources, licenses, ADRs, agent briefs
 
 ## 2. Session start checklist
 
-1. Read your brief in `docs/agents/<workstream>.md`.
+1. Read your brief in `docs/archive/agents/<workstream>.md`.
 2. Read `fusion/schema.py` when your work touches shared records or interfaces.
 3. Read `docs/OPEN_QUESTIONS.md` for blockers affecting your sprint.
 4. Confirm you are on an `agent/*` branch for the workstream, not `main`.

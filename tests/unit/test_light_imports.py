@@ -26,7 +26,6 @@ MODULES = (
     "perception.labels",
     "api.pipeline",
     "tools.predict_images",
-    "tools.box_sizes",
 )
 # Block the optional packages as if they were not installed, then import everything.
 SCRIPT = (

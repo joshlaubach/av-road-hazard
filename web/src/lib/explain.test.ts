@@ -28,9 +28,9 @@ const POTHOLE = {
 describe("summarize", () => {
   it("says so plainly when nothing was found, and warns that this proves nothing", () => {
     const s = summarize(record());
-    expect(s.headline).toBe("I did not find any road damage in this photo.");
+    expect(s.headline).toBe("No damage detected by the model.");
     expect(s.findings).toEqual([]);
-    expect(s.caution).toContain("does not prove");
+    expect(s.caution).toBe("It can miss damage, especially small or distant damage.");
     expect(s.scoreLine).toContain("0 out of 100");
   });
 
@@ -38,7 +38,7 @@ describe("summarize", () => {
     const s = summarize(record({ defects: [POTHOLE], hazard_score: 0.511 }));
     expect(s.headline).toBe("I found 1 spot of possible road damage.");
     expect(s.findings[0]?.title).toBe("A pothole");
-    expect(s.findings[0]?.sentences).toContain("The model is over 99% confident.");
+    expect(s.findings[0]?.sentences).toContain("The model's score for it is above 0.99.");
     expect(s.findings[0]?.sentences).toContain("It is on the road.");
     expect(s.findings[0]?.sentences).toContain("Nobody is close by.");
     expect(s.scoreLine).toContain("51 out of 100");

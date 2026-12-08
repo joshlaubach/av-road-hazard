@@ -2,7 +2,7 @@ Purpose: entry file for Claude Code on av-road-hazard; points to AGENTS.md and r
 
 # CLAUDE.md
 
-Read [AGENTS.md](AGENTS.md) first. It is the operating manual. Then read your brief in `docs/agents/`.
+Read [AGENTS.md](AGENTS.md) first. It is the operating manual. Historical workstream briefs are in `docs/archive/agents/`.
 
 ## Five most important rules
 
@@ -18,7 +18,7 @@ When you finish any task, update `docs/ROADMAP.md` in the same PR: move the task
 
 Contracts and scaffold, fusion, RAG design, integration, hard debugging, deploy, and review of Codex PRs. Claude PRs are reviewed by Codex. <!-- F:A-01 -->
 
-The Claude session adds a `Co-Authored-By` trailer and a session link to commits; use conventional commits. <!-- F:A-11 -->
+The Claude session adds no `Co-Authored-By` trailer to commits unless the owner asks for one (owner decision, 2026-12-07); the README's "How this was built" section records AI assistance. Use conventional commits. <!-- F:A-11 -->
 
 ## Compaction instructions
 

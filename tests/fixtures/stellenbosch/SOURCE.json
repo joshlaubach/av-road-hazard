@@ -2,7 +2,7 @@
   "dataset": "Road Pothole Images for Pothole Detection, Stellenbosch University, 2015 (Subset 2 (Complex), TrainData)",
   "authors": "S. Nienaber, R.S. Kroon, M.J. Booysen (Electrical and Electronic Engineering, Stellenbosch University)",
   "source": "https://drive.google.com/drive/folders/1vUmCvdW3-2lMrhsMbXdMWeLcEz__Ocuy (also https://www.kaggle.com/datasets/sovitrath/road-pothole-images-for-pothole-detection)",
-  "license": "CC0 1.0 per the Kaggle and Dataset Ninja listings. NOT verified at the authors' own page; the owner states the authors approved non-commercial use (docs/DATA_AND_LICENSES.md).",
+  "license": "CC0 1.0 per the Kaggle and Dataset Ninja listings. NOT verified at the authors' own page. The owner states (2026-12-07) that the authors allow non-commercial use; no written reply is stored, and the photos are used for non-commercial purposes only (docs/DATA_AND_LICENSES.md).",
   "cite": "The authors ask for their two 2015 papers (SATC and IEEE CIVTS); see the dataset README.txt.",
   "changes": "Top 1760 of 2760 rows kept (dashboard removed), resized to 1280 px wide, re-saved as JPEG quality 85 with no EXIF. Fixtures test plumbing, not detection: the pipeline needs full-size photos to find small potholes.",
   "shows": "'pothole' = taken from the dataset's Positive folder, 'clean' = from its Negative folder (the folder name is the label; not checked image by image).",

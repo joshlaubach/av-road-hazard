@@ -40,5 +40,14 @@ test("/credits: names both photo sources and says the demo is non-commercial", a
   await expect(page.getByText("RDD2022: Road Damage Detection 2022.")).toBeVisible();
   await expect(page.getByText(/Stellenbosch University, 2015\./)).toBeVisible();
   await expect(page.getByText(/This demo is non-commercial/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Models and data behind the results" })).toBeVisible();
+  await expect(page.getByText(/not affiliated with or endorsed by Motional/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("the demo-mode banner shows on every page when the stack runs stubs", async ({ page }) => {
+  for (const path of ["/", "/search"]) {
+    await page.goto(path);
+    await expect(page.getByText("Demo mode: no machine learning model was run.")).toBeVisible();
+  }
 });

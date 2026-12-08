@@ -4,6 +4,8 @@ Purpose: security review of the RAG pipeline (search core, grounded answers, Oll
 
 Reviewed 2026-10-27 on main after PRs #77 to #79, by reading `rag/`, `eval/retrieval.py`, `tools/eval_retrieval.py`, `api/main.py` and the config. The API routes are still stubs, so every item marked **wiring** is a requirement for the next slice, not a bug in shipped behavior. One live check was run: four questions, including an injection attempt, through Claude Haiku on the 404 nuScenes records.
 
+Status 2026-12-07: the API routes and the web pages were built after this review ([ADR 0019](adr/0019-search-api.md), contract v0.5.0, and the Done rows in [ROADMAP.md](ROADMAP.md)), so "still stubs" above no longer describes the code. This file was not re-reviewed against the current code; that check belongs to the release review ([RELEASE_REVIEW.md](RELEASE_REVIEW.md)).
+
 ## Findings
 
 | # | Area | Finding | Severity | Status |

@@ -23,13 +23,13 @@ export function Details({ analysis, showNumbers }: DetailsProps) {
             Each spot of damage <em>k</em> gets a score <em>s</em>
             <sub>k</sub> between 0 and 1. Four numbers multiply into it: <em>m</em> is 1 if the spot is on the
             road (and 0 if it is confirmed off it), <em>w</em> is how serious that kind of damage is (0.3, 0.6
-            or 1.0), <em>c</em> is how confident the model is, and <em>π</em> says how close a person or
+            or 1.0), <em>c</em> is the model’s score for the damage, and <em>π</em> says how close a person or
             vehicle is to the spot.
           </p>
           <KatexMath tex={SCORE_TEX} />
           <p>
             The nearness <em>π</em> is the largest of the object scores <em>r</em>. An object <em>j</em> counts
-            more if it is vulnerable (<em>v</em>: a person is 1.0, a car 0.3), if the detector is sure of it
+            more if it is vulnerable (<em>v</em>: a person is 1.0, a car 0.3), if the detector scores it high
             (<em>c</em>), and the closer it is: <em>d</em> is the distance in object heights.
           </p>
           <KatexMath tex={PROXIMITY_TEX} />
@@ -53,8 +53,10 @@ export function Details({ analysis, showNumbers }: DetailsProps) {
             </>
           )}
           <p className="note">
-            The weights are first guesses, chosen by judgment and not measured. The score ranks how urgent a
-            spot looks. It is not a probability of a crash.
+            The weights are first guesses, chosen by judgment and not measured. The hazard score is an
+            experimental, uncalibrated urgency ranking. It is not the chance of a crash and not a safety
+            rating. Scores are model outputs between 0 and 1. They rank results; they are not calibrated
+            probabilities.
           </p>
         </div>
       </details>
@@ -76,7 +78,7 @@ export function Details({ analysis, showNumbers }: DetailsProps) {
           </ul>
           <p className="note">
             Pasted patches are easier than real damage, so real roads are harder. A road photo with no boxes
-            does not mean the road is fine.
+            does not mean there is no damage.
           </p>
         </div>
       </details>

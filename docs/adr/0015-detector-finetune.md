@@ -5,7 +5,7 @@ Purpose: ADR 0015: the plan for fine-tuning the object detector on nuScenes so i
 Status: accepted (2026-10-26). The owner approved the plan and the pass limits. Result (2026-10-26): FAIL, the zero-shot detector stays (see Results at the end).
 
 ## Context
-The zero-shot COCO detector ([ADR 0014](0014-object-detector.md)) has no word for traffic cones or barriers. On nuScenes mini (404 front-camera frames) that is 20% of all annotated objects, and 457 of the clearly visible ones. The owner chose to fine-tune. Motional confirmed that a portfolio project counts as non-commercial and that a public demo may serve a model fine-tuned on nuScenes ([DATA_AND_LICENSES.md](../DATA_AND_LICENSES.md)). The weights still carry the nuScenes terms and stay out of the repo.
+The zero-shot COCO detector ([ADR 0014](0014-object-detector.md)) has no word for traffic cones or barriers. On nuScenes mini (404 front-camera frames) that is 20% of all annotated objects, and 457 of the clearly visible ones. The owner chose to fine-tune. Whether a portfolio project counts as non-commercial, and whether a public demo may serve a model fine-tuned on nuScenes, is not confirmed: no written reply from Motional is on file (corrected 2026-12-07; an earlier version of this ADR said Motional had confirmed both) ([DATA_AND_LICENSES.md](../DATA_AND_LICENSES.md)). The weights still carry the nuScenes terms and stay out of the repo.
 
 The data is the problem, not the code. What nuScenes mini holds (clearly visible boxes, all six cameras, 2,424 images from 10 scenes):
 
@@ -56,7 +56,7 @@ If any item fails, the zero-shot detector stays, the numbers are recorded in the
 
 ## Consequences and risks
 - **Overfitting to a few scenes.** The main risk. Leave-one-scene-out shows it honestly; it cannot remove it. Boston and Singapore only.
-- **Weights carry the nuScenes terms.** Not committed, not shared; the demo may serve them (Motional's reply).
+- **Weights carry the nuScenes terms.** Not committed, not shared, and not served by the hosted demo unless written permission from Motional is on file (corrected 2026-12-07; this line used to cite a reply from Motional that is not on file).
 - **Fine-tuning can erase what was learned.** The old-class regression test and the outside-nuScenes check are there for this.
 - **The final model is trained on all scenes,** so no honest score exists for it. It is judged by the fold results, which is the usual practice.
 - **Small objects** (under 32 x 32 px) are almost never found by the zero-shot model; fine-tuning may not change that. We report by size.

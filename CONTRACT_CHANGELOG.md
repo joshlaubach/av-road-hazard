@@ -23,6 +23,12 @@ Contracts are frozen after Phase 0. Any change needs a PR labeled `contract-chan
 
 ## Entries
 
+### v0.6.0: 2026-12-07
+- `openapi.json`, `GET /health`: the `llm_backend` field is removed. The config key `llm.backend` and the environment variable `LLM_BACKEND` are removed too.
+- Why: nothing read them. The request's `llm` field picks the answer writer (ADR 0004, amended), so the field reported a setting with no effect.
+- Compatibility: breaking for a caller that reads `llm_backend`; no caller in this repo does. The TypeScript client was regenerated.
+- PR: portfolio remediation (`agent/portfolio-remediation`), to be labeled `contract-change`.
+
 ### v0.5.0: 2026-10-27
 - `openapi.json`, `POST /query`: `filters` changes from a free `object` to a typed `QueryFilters` (`source`, `time_of_day`, `min_hazard_score`, `min_severity`, `has_object`, `has_defect`; unknown keys are refused). `text` is limited to 500 characters and `image_b64` to about 14 MB of base64. The response gains three optional fields: `model` (the model that wrote the answer, or null), `cited` (frame ids the answer cites, all among `records`) and `notice` (set when the written answer was skipped because a limit was reached or the model was unavailable). New schema: `QueryFilters`.
 - Behavior (no schema change): `/analyze`, `/analyze/trace`, `/index`, `/query` and `/records/{id}` work per visitor. The server sets an HttpOnly `rh_session` cookie; photos are stored and searched per session plus the shared corpus, and another session's record is a 404. Over-limit requests get a 429 with `Retry-After`; a busy server gets a 503.

@@ -1,8 +1,8 @@
-Purpose: known failure modes of av-road-hazard and their causes; fixes are completed when the features are implemented.
+Purpose: known failure modes of av-road-hazard, their causes and the known fixes.
 
 # Runbook
 
-Stub: nothing is implemented yet. Causes come from the source repos' experience and the environment facts. Fixes marked "to be completed when implemented" are unknown today.
+The pipeline, search, answers, website and Docker images are implemented (see [ROADMAP.md](ROADMAP.md)). The older entries below were written before that, from the source repos' experience and the environment facts; where a fix still says "to be completed when implemented", no tested fix has been written down.
 
 ## CUDA mismatch
 
@@ -23,6 +23,10 @@ Cause: an 11B vision model needs roughly 8-12 GB VRAM at 4-bit (UNVERIFIED), com
 ## Docker GPU not visible on macOS
 
 Cause: Docker on macOS cannot use the Apple GPU or an NVIDIA GPU; containers run CPU-only. Run natively to use PyTorch MPS, or train on the NVIDIA machine. Not a bug.
+
+## Hosted Space stops at start with "set USE_STUBS"
+
+Cause: `USE_STUBS` is not set to `0` or `1`. Since 2026-12-07 `docker/space/start.sh` refuses to start without an explicit choice, so a Space can never serve demo answers where real ones were expected. Fix: set `USE_STUBS=0` for the real models (with the classifier settings in [DEPLOY.md](DEPLOY.md)) or `USE_STUBS=1` for demo mode, where the site shows a demo-mode banner.
 
 ## Road-mask model weights missing or failing verification
 

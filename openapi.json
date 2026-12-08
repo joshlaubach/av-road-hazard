@@ -285,10 +285,6 @@
       "HealthResponse": {
         "additionalProperties": false,
         "properties": {
-          "llm_backend": {
-            "title": "Llm Backend",
-            "type": "string"
-          },
           "models": {
             "additionalProperties": {
               "type": "string"
@@ -324,7 +320,6 @@
           "status",
           "stubs",
           "models",
-          "llm_backend",
           "qdrant",
           "versions"
         ],

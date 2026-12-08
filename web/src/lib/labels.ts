@@ -52,3 +52,8 @@ export const SEVERITY_COLOR: Record<Severity, string> = {
   high: "#e5483d",
   unknown: "#8aa0b4",
 };
+
+/** A model score (0 to 1) for people: two decimals, and never a flat 1.00. */
+export function formatScore(score: number): string {
+  return score >= 0.995 ? "above 0.99" : score.toFixed(2);
+}

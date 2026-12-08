@@ -18,7 +18,7 @@ Purpose: definitions of terms used across av-road-hazard docs.
 | near-field | The road area close to the camera (bottom third of the frame) where defects are large enough to classify |
 | contract | An interface frozen after Phase 0: `fusion/schema.py`, `openapi.json`, the `Object`/`Defect`/`HazardRecord` shapes, cross-package config keys |
 | lane | Claude lane or Codex lane: the split of workstreams between the two agent tools |
-| brief | A self-contained per-workstream instruction file in `docs/agents/` |
+| brief | A self-contained per-workstream instruction file in `docs/archive/agents/` |
 | sprint | A planned block of days with lane assignments (BUILD_PLAN section 1) |
 | ADR | Architecture decision record in `docs/adr/` |
 | hazard score | Deterministic formula: defect severity x confidence x proximity to vulnerable objects. Not learned |

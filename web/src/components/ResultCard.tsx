@@ -25,7 +25,7 @@ export function ResultCard({ number, record, thumbnailUrl }: ResultCardProps) {
         <h3>
           Result {number}: {facts.score} out of 100, {facts.zone.toLowerCase()}
         </h3>
-        <p>{facts.damages.length ? `Damage found: ${facts.damages.join(", ")}.` : "No road damage found."}</p>
+        <p>{facts.damages.length ? `Damage found: ${facts.damages.join(", ")}.` : "No damage detected by the model. It can miss damage, especially small or distant damage."}</p>
         <p>{facts.objects.length ? `Seen nearby: ${facts.objects.join(", ")}.` : "No people or vehicles found."}</p>
       </div>
     </li>

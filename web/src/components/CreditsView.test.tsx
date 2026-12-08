@@ -11,7 +11,23 @@ describe("CreditsView", () => {
     for (const source of corpus.sources.filter((s) => s.include)) {
       expect(screen.getByText(source.title + ".")).toBeTruthy();
     }
-    expect(screen.getByText(/non-commercial/)).toBeTruthy();
+    expect(screen.getAllByText(/non-commercial/).length).toBeGreaterThan(0);
+  });
+
+  it("lists the models and data behind the results, with the Motional non-affiliation", () => {
+    render(<CreditsView />);
+    expect(screen.getByRole("heading", { name: "Models and data behind the results" })).toBeTruthy();
+    for (const title of [
+      "Object detector",
+      "Road finder",
+      "Damage classifier",
+      "Photo search",
+      "nuScenes (Motional)",
+      "RDD2022 (Arya et al., 2022)",
+    ]) {
+      expect(screen.getByText(title + ".")).toBeTruthy();
+    }
+    expect(screen.getByText(/not affiliated with or endorsed by Motional/)).toBeTruthy();
   });
 
   it("drops a source whose include flag is off, with no code change", () => {

@@ -92,7 +92,11 @@ export interface ScoreBand {
 }
 
 const BANDS: readonly (ScoreBand & { upTo: number })[] = [
-  { upTo: 19, label: "Calm", meaning: "Nothing here looks urgent." },
+  {
+    upTo: 19,
+    label: "Very low",
+    meaning: "Very low urgency score. It ranks urgency; it is not a safety rating.",
+  },
   { upTo: 39, label: "Low", meaning: "Something is there, but it looks minor." },
   { upTo: 59, label: "Moderate", meaning: "Worth slowing down for." },
   { upTo: 79, label: "High", meaning: "A real hazard on the road." },

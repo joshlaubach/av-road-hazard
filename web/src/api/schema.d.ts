@@ -227,8 +227,6 @@ export interface components {
         };
         /** HealthResponse */
         HealthResponse: {
-            /** Llm Backend */
-            llm_backend: string;
             /** Models */
             models: {
                 [key: string]: string;

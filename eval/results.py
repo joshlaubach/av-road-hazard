@@ -14,8 +14,6 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from eval.classifier import wilson_interval
-
 README_START = "<!-- results:start -->"
 README_END = "<!-- results:end -->"
 SCHEMA_VERSION = 1
@@ -242,7 +240,7 @@ def _retrieval_row(results: Mapping[str, Any]) -> str:
         return str(r["status"])
     at5 = {n: m["all"]["recall@5"] for n, m in r["methods"].items()}
     parts = [
-        f"{label} {at5[key]['mean']:.2f}"
+        f"{label} {at5[key]['mean']:.2f} ({at5[key]['low']:.2f} to {at5[key]['high']:.2f})"
         for label, key in (
             ("description", "description_vector"),
             ("photo", "photo_vector"),
@@ -252,23 +250,52 @@ def _retrieval_row(results: Mapping[str, Any]) -> str:
     ]
     return (
         f"Recall at 5 on {r['frames']} nuScenes frames and {r['queries']} queries made from the "
-        "annotations: " + ", ".join(parts) + " (1.0 is perfect)"
+        "annotations, with 90% ranges: "
+        + ", ".join(parts)
+        + ". Recall at 5 is the relevant frames in the top 5 divided by the smaller of 5 and the "
+        "number of relevant frames (1.0 is perfect)"
     )
 
 
 def _answers_row(results: Mapping[str, Any]) -> str:
+    """Per configuration: answerable questions cited exactly right, unanswerable questions still
+    cited, invented ids and the cost per question. A count an older report lacks is left out."""
     a = results["answers"]
-    parts = []
-    for name, c in a["configurations"].items():
-        part = (
-            f"{name}: {c['answerable_all_citations_correct']} of {c['answerable']} answerable "
-            f"questions cited exactly the right photos, ${c['cost_usd_per_question']:.5f} each"
-        )
-        parts.append(part)
+    configs = list(a["configurations"].items())
+
+    def per_config(count: str, total: str | None = None, money: bool = False) -> str | None:
+        if not all(count in c for _, c in configs):
+            return None
+        cells = []
+        for name, c in configs:
+            value = f"${c[count]:.5f}" if money else f"{c[count]}"
+            cells.append(f"{name}: {value}" + (f" of {c[total]}" if total else ""))
+        return "; ".join(cells)
+
+    sections = [
+        (
+            "Answerable questions where the answer cited exactly the right photos",
+            per_config("answerable_all_citations_correct", "answerable"),
+        ),
+        (
+            "Questions no photo answers where the answer still cited a photo (any citation "
+            "counts, including a refusal that lists the photos it checked)",
+            per_config("unanswerable_cited_a_photo", "unanswerable"),
+        ),
+        (
+            "Answers that cited a photo id search did not return",
+            per_config("answers_with_an_invented_id"),
+        ),
+        ("Cost per question", per_config("cost_usd_per_question", money=True)),
+    ]
+    text = f"{a['questions']} questions, top {a['retrieved_per_question']} photos given."
+    text += "".join(f" {label}: {value}." for label, value in sections if value is not None)
+    escalated = [c["escalated"] for _, c in configs if "escalated" in c]
+    if escalated:
+        text += f" The cascade passed a question to the larger model {sum(escalated)} times."
     return (
-        f"{a['questions']} questions, top {a['retrieved_per_question']} photos given; "
-        + "; ".join(parts)
-        + ". Checked against the records the model was given, not the photos"
+        text + " Graded against the records given to the model, not the photos: a valid citation "
+        "does not show that the answer is true"
     )
 
 
@@ -326,11 +353,25 @@ def _range_row(results: Mapping[str, Any]) -> str:
     rng = results["effective_range"]
     d = rng["distance_m_at_width_px"]
     return (
-        f"defects 128 px wide or more in the frame (about {d['128']} m ahead for a "
-        f"{rng['assumed_defect_width_m']} m wide defect) are found "
-        f"{_pct(rng['bands'][-1]['rate'])} of the time; 64 to 128 px (between about "
-        f"{d['128']} and {d['64']} m) {_pct(rng['bands'][1]['rate'])}; under 64 px "
-        f"(farther than about {d['64']} m) {_pct(rng['bands'][0]['rate'])}"
+        f"defects 128 px wide or more in the frame are found {_pct(rng['bands'][-1]['rate'])} of "
+        f"the time, 64 to 128 px {_pct(rng['bands'][1]['rate'])}, under 64 px "
+        f"{_pct(rng['bands'][0]['rate'])}. Illustration only, not a measured distance: by the "
+        f"pinhole-camera model a {rng['assumed_defect_width_m']} m wide defect looks 128 px wide "
+        f"about {d['128']} m ahead and 64 px wide about {d['64']} m ahead"
+    )
+
+
+def _alerts_row(results: Mapping[str, Any]) -> str:
+    """Alerts per frame for every compared checkpoint, with no interval (see the note below)."""
+    c = results["classifier"]
+    runs = [
+        f"{name} {frames['per_frame']:.3f} ({frames['alerts']} alerts"
+        + (", chosen)" if name == c["chosen"] else ")")
+        for name, frames in c["nuscenes"].items()
+    ]
+    return (
+        " · ".join(runs) + ". One training run each, and the chosen run was picked using these "
+        "same frames, so no range is given"
     )
 
 
@@ -359,10 +400,8 @@ def render_readme_table(results: Mapping[str, Any]) -> str:
     c = results["classifier"]
     base, chosen = c["baseline"], c["chosen"]
     nb, nc = c["nuscenes"][base], c["nuscenes"][chosen]
-    low, high = wilson_interval(nc["alerts"], max(1, round(nc["alerts"] / nc["per_frame"])))
     cb, jb = _tiles_judged(nb)
     cc, jc = _tiles_judged(nc)
-    crack_low, crack_high = wilson_interval(cc, jc)
     probe_b, probe_c = c["probe"][base], c["probe"][chosen]
     sf = results["synthetic_fusion"]
     on, off, road, near = sf["on_road"], sf["off_road"], sf["in_road"], sf["near_objects"]
@@ -383,15 +422,16 @@ def render_readme_table(results: Mapping[str, Any]) -> str:
             )
         )
     rows += [
-        ("False alarms on 404 nuScenes driving frames (alerts per frame)",
-         f"baseline {nb['per_frame']:.3f} ({nb['alerts']} alerts), chosen {nc['per_frame']:.3f} "
-         f"({nc['alerts']} alerts, 90% range {low:.3f} to {high:.3f})", "`classifier.nuscenes`"),
-        ("Flagged nuScenes tiles that a reviewer called a real crack",
-         f"baseline {cb} of {jb} ({_pct(cb / jb)}), chosen {cc} of {jc} ({_pct(cc / jc)}, "
-         f"90% range {_range(crack_low, crack_high)})", "`classifier.nuscenes.*.buckets`"),
-        ("Clean road tiles the classifier still flags (23 held-out tiles)",
-         f"baseline {probe_b['flagged']} of {probe_b['total']}, chosen {probe_c['flagged']} of "
-         f"{probe_c['total']}", "`classifier.probe`"),
+        ("False alarms on 404 nuScenes driving frames (alerts per frame)", _alerts_row(results),
+         "`classifier.nuscenes`"),
+        ("Flagged nuScenes tiles that one reviewer called a real crack",
+         f"baseline {cb} of {jb} ({_pct(cb / jb)}), chosen {cc} of {jc} ({_pct(cc / jc)}). The "
+         "review files are missing, so these counts cannot be re-checked",
+         "`classifier.nuscenes.*.buckets`"),
+        ("Clean road tiles still flagged: tiles the baseline wrongly flagged, from training "
+         "photos, kept out of the hard-negative training",
+         f"baseline {probe_b['flagged']} of {probe_b['total']} (all, by how they were picked), "
+         f"chosen {probe_c['flagged']} of {probe_c['total']}", "`classifier.probe`"),
         ("Non-road tiles flagged (nuScenes, shipped thresholds)", _nonroad_row(results),
          "`classifier.non_road_false_positives`"),
         ("Pasted-patch test: damage found on the road",
@@ -409,7 +449,7 @@ def render_readme_table(results: Mapping[str, Any]) -> str:
         ("Pasted-patch test verdict",
          ("PASS" if verdict["passed"] else "FAIL: " + "; ".join(verdict["failures"])),
          "`synthetic_fusion.verdict`"),
-        ("Effective range, from the pasted-patch test", _range_row(results),
+        ("Pasted-patch test: found rate by how wide the defect looks", _range_row(results),
          "`effective_range`"),
         ("Zero-shot COCO detector on nuScenes (six cameras, cutoff 0.5), precision / recall",
          _detector_row(results), "`detector.fine_tune.old_classes`"),

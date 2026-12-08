@@ -307,7 +307,6 @@ def create_app() -> FastAPI:
             status="degraded" if "unavailable" in models.values() else "ok",
             stubs=bool(cfg["pipeline"]["use_stubs"]),
             models=models,
-            llm_backend=str(cfg["llm"]["backend"]),
             qdrant="configured" if cfg["qdrant"]["url"] else "in_memory",
             versions={"av-road-hazard": _version("av-road-hazard"), "fastapi": _version("fastapi")},
         )
