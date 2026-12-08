@@ -3,6 +3,7 @@ import "@fontsource-variable/arimo"; // shipped with the site: the build never a
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import Link from "next/link";
+import { DemoBanner } from "@/components/DemoBanner";
 import { Nav } from "@/components/Nav";
 
 export const metadata: Metadata = {
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <DemoBanner />
         <Nav />
         {children}
         <p className="site-links">

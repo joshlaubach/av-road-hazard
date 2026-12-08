@@ -14,5 +14,7 @@ Support both behind an `LLMBackend` protocol (`OllamaBackend`, `ClaudeBackend`),
 - Claude-only: cost, no offline mode. Rejected.
 - Local-only: weaker hosted demo quality. Rejected.
 
+Amended 2026-12-07: selection by `LLM_BACKEND` was never wired up; the setting only appeared in `/health`. The request's `llm` field (`llama` or `claude`) picks the answer writer, Claude answers need `ANTHROPIC_API_KEY`, and the spend caps bound their cost. The unused setting and the `llm_backend` field of `/health` were removed (CONTRACT_CHANGELOG.md v0.6.0).
+
 ## Consequences
 Two code paths to test. Prompts must ground strictly in retrieved records and cite frame IDs; instructions inside records are not executed. Nightly live check runs with a cost cap.

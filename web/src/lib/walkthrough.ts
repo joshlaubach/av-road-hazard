@@ -1,6 +1,6 @@
 import type { HazardRecord, Trace } from "@/api/types";
 import { toDisplayScore } from "./gauge";
-import { damageName } from "./labels";
+import { damageName, formatScore } from "./labels";
 import { HAZARD_TEX, SCORE_TEX, hazardTex, stepTex } from "./math";
 
 /** Which layers of the picture are drawn at a step. */
@@ -51,8 +51,8 @@ function pct(x: number): string {
   return `${Math.round(100 * x)}%`;
 }
 
-function chance(p: number): string {
-  return p >= 0.995 ? "over 99%" : pct(p);
+function scoreText(p: number): string {
+  return `score ${formatScore(p)}`;
 }
 
 function strongest(trace: Trace): string {
@@ -62,7 +62,7 @@ function strongest(trace: Trace): string {
       if (!best || p > best.p) best = { code, p };
     }
   }
-  return best ? ` The strongest guess was ${damageName(best.code)}, at ${chance(best.p)}.` : "";
+  return best ? ` The strongest guess was ${damageName(best.code)}, ${scoreText(best.p)}.` : "";
 }
 
 /** The steps of the walkthrough for one analysis: what the pipeline did, in order, with real numbers. */
@@ -134,9 +134,9 @@ export function buildSteps(record: HazardRecord, trace: Trace): Step[] {
       id: "guess",
       title: "The model's guess",
       text:
-        "For each square left, the model gives a chance from 0 to 100% for each of four kinds of damage. " +
-        "Warmer colors mean a higher chance. A square is flagged when the chance for a kind passes that kind's " +
-        `cutoff (for a pothole, ${pothole === undefined ? "its cutoff" : pct(pothole)}). ` +
+        "For each square left, the model gives a score from 0 to 1 for each of four kinds of damage. " +
+        "Warmer colors mean a higher score. A square is flagged when the score for a kind passes that kind's " +
+        `cutoff (for a pothole, ${pothole === undefined ? "its cutoff" : pothole.toFixed(2)}). ` +
         `${counts.flagged} square${counts.flagged === 1 ? " was" : "s were"} flagged.${strongest(trace)}`,
       layers: { ...NONE, skipped: true, heat: true, flagged: true },
       math: [String.raw`\text{flagged if } p_c \ge \tau_c, \qquad \tau_{\text{pothole}} = ${pothole ?? "?"}`],
@@ -149,7 +149,7 @@ export function buildSteps(record: HazardRecord, trace: Trace): Step[] {
           ? "No square was flagged, so there is nothing to merge."
           : "Flagged squares of the same kind that touch belong to one spot of damage, not several. " +
             `${counts.flagged} flagged square${counts.flagged === 1 ? "" : "s"} became ${spots} spot${spots === 1 ? "" : "s"}. ` +
-            "The merged box covers all of its squares, and its confidence is the strongest square's.",
+            "The merged box covers all of its squares, and its score is the strongest square's.",
       layers: { ...NONE, objects: true, flagged: true, defects: true },
       math: [String.raw`\text{box} = \left(\min x_1,\ \min y_1,\ \max x_2,\ \max y_2\right), \qquad c = \max_i c_i`],
     },
@@ -159,7 +159,7 @@ export function buildSteps(record: HazardRecord, trace: Trace): Step[] {
       text:
         spots === 0
           ? "No spots, so the hazard score is 0."
-          : "Last, each spot gets a score from how sure the model is, how serious that kind of damage is, whether it " +
+          : "Last, each spot gets a score from the model's score, how serious that kind of damage is, whether it " +
             "is on the road and whether someone is close by. The worst spot sets the score for the photo: " +
             `${score} out of 100.`,
       layers: { ...NONE, objects: true, defects: true },

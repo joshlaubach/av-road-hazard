@@ -5,7 +5,7 @@ Purpose: ADR 0014: objects come from zero-shot torchvision COCO detectors, with 
 Status: accepted (owner decisions, 2026-10-25): zero-shot COCO first; fine-tuning only after a measured gap and explicit licence approval; fail loudly when the detector is unavailable; CPU target p95 of 2 seconds per image, with the lighter model preferred if the heavier one cannot meet it. The score threshold (0.5) is provisional.
 
 ## Context
-Fusion weights a hazard by nearby road users, and the tile filter skips tiles that objects cover, so `perception.detect()` must return `Object(label, score, box)` with the labels in `configs/fusion.yaml`. The workstream A brief (docs/agents/A-perception.md) planned a Faster R-CNN fine-tuned on nuScenes. Two things argued against starting there:
+Fusion weights a hazard by nearby road users, and the tile filter skips tiles that objects cover, so `perception.detect()` must return `Object(label, score, box)` with the labels in `configs/fusion.yaml`. The workstream A brief (docs/archive/agents/A-perception.md) planned a Faster R-CNN fine-tuned on nuScenes. Two things argued against starting there:
 
 - No weights exist from the source repo (`nuscenes-stability` keeps its outputs out of git), so its F1 0.534 and AP@0.50 0.312 could only be reproduced by retraining.
 - nuScenes is non-commercial and restricts image redistribution (UNVERIFIED, see DATA_AND_LICENSES.md), and weights trained on it plausibly inherit that.

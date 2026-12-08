@@ -57,7 +57,6 @@ class HealthResponse(StrictModel):
     status: Literal["ok", "degraded"]
     stubs: bool
     models: dict[str, str]
-    llm_backend: str
     qdrant: str
     versions: dict[str, str]
 

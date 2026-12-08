@@ -1,5 +1,5 @@
 import type { DefectRecord, FusionStep, HazardRecord } from "@/api/types";
-import { SEVERITY_PLAIN, damagePlain, objectName } from "./labels";
+import { SEVERITY_PLAIN, damagePlain, formatScore, objectName } from "./labels";
 import { scoreBand, toDisplayScore } from "./gauge";
 
 /** The plain-language account of one defect in the record. */
@@ -20,11 +20,6 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function percent(probability: number): string {
-  // The model's output is a score, not a calibrated chance, so never claim 100%.
-  return probability >= 0.995 ? "over 99%" : `${Math.round(100 * probability)}%`;
-}
-
 function roadSentence(inRoad: boolean | null): string {
   if (inRoad === true) return "It is on the road.";
   if (inRoad === false) return "It looks like it is off the road, so it does not add to the score.";
@@ -41,7 +36,7 @@ function neighborSentence(defect: DefectRecord): string {
 
 function finding(defect: DefectRecord, step: FusionStep | undefined): Finding {
   const sentences = [
-    `The model is ${percent(defect.confidence)} confident.`,
+    `The model's score for it is ${formatScore(defect.confidence)}.`,
     roadSentence(defect.in_road),
     neighborSentence(defect),
     SEVERITY_PLAIN[defect.severity],
@@ -69,7 +64,7 @@ export function summarize(record: HazardRecord, steps: readonly FusionStep[] = [
   const band = scoreBand(score);
   const headline =
     count === 0
-      ? "I did not find any road damage in this photo."
+      ? "No damage detected by the model."
       : `I found ${count} spot${count === 1 ? "" : "s"} of possible road damage.`;
   return {
     headline,
@@ -77,10 +72,10 @@ export function summarize(record: HazardRecord, steps: readonly FusionStep[] = [
     objectsLine: objectsLine(record),
     scoreLine:
       `The hazard score is ${score} out of 100 (${band.label}). ` +
-      "It ranks how urgent the worst spot looks. It is not the chance of a crash.",
+      "It is an experimental, uncalibrated ranking of how urgent the worst spot looks. It is not the chance of a crash and not a safety rating.",
     caution:
       count === 0
-        ? "That does not prove the road is fine: small or faraway damage is often missed."
+        ? "It can miss damage, especially small or distant damage."
         : "I can be wrong in both directions: I miss small or faraway damage, and I sometimes flag plain road.",
   };
 }

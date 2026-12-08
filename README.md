@@ -1,253 +1,201 @@
-Purpose: entry point for av-road-hazard, a system that fuses road-object detection and road-defect detection into per-frame hazard records, written in plain language with the math beside it.
+Purpose: entry point for av-road-hazard, a study of how road-damage and object models trained on one kind of photo hold up on self-driving-car camera frames, with a rule-based urgency score and a small demo app.
 
-# av-road-hazard
+# Road hazard detection under dataset shift
 
-![AV Road Hazard banner: a dashcam photo from Stellenbosch, South Africa, with a gold box around a pothole labeled 99.9% sure, and a half-circle hazard score gauge reading 50 out of 100 (pothole on the road, nobody nearby). Below, four steps for the search feature: photo, numbers, similar cases, answer.](docs/images/hero.png)
+You give this project one photo from a car's front camera. It reports the objects in the photo, any road damage (cracks and potholes), and a 0 to 100 urgency score computed by fixed, written-down rules. Its real subject is **dataset shift**: a model trained on one kind of photo often does much worse on another kind, and this project measures by how much.
 
-*Photo: Nienaber, Kroon and Booysen, Stellenbosch University (CC0).*
-
-> **Status (2026-11-05): the pipeline, the three web pages, the hardened API and the Docker setup are built and tested. The hosted demo runs on a private Hugging Face Space and is not public yet.**
->
-> - **Built and measured:** the object finder, the road finder, the crack-and-pothole finder, the step that combines them, and the tools that grade them. They run on real models, and every number in the table below comes from `eval/results.json`.
-> - **Built, with web pages:** "Analyze" (upload a photo, see boxes and a 0 to 100 gauge, replay how it was found), "Search" (ask questions about saved photos) and "Settings" (choose who writes the answers).
-> - **Search, measured twice:** on 404 nuScenes test photos (in the table) and on a set of 40 road-damage photos (one check run by hand, described under the table). A check in the code rejects any answer that cites a photo that was not found.
-> - **Runs in Docker with the real models,** on a CPU and on an NVIDIA graphics card, tested on one PC.
-> - **Hosted demo:** a Hugging Face Space plus Qdrant Cloud, private for now. It goes public only after a release review by someone who has not seen the build.
-> - **The honest limit:** the pipeline finds large, close damage and mostly misses small, far-away damage.
->
-> [docs/ROADMAP.md](docs/ROADMAP.md) is the live list of what is done and what comes next.
-
-> **Read this before trusting any number on this page.**
->
-> - **It misses most people walking and cycling.** The object finder is used as it came (trained on everyday photos, not on driving data). On the nuScenes mini scenes, all six cameras, counting a box when the model is at least 50% sure, it finds about 39% of pedestrians and 13% of cyclists (recall in the results table below). So most of the vulnerable road users in a photo are never seen, and a pothole next to someone it missed can score as if nobody were there. Other checks give somewhat different numbers (the object-detector row in [docs/ROADMAP.md](docs/ROADMAP.md) reports 38% of pedestrians and 21% of cyclists for the default model on nuScenes mini, the cyclist figure from only 57 objects), but every one is well under half.
-> - **The road-damage accuracy now has a sealed test.** The first crack-and-pothole row is scored on validation photos, the same photos used to pick which saved version of the model to keep. The 15% of RDD2022 set aside as a test set (4,745 photos the model never saw) was then scored once, with the plan written down and committed before the run (`eval/test_split_protocol.json`). Sampled the same way as validation, the test numbers land within a few points of it. Counting every road tile, most of which show no damage, precision drops to 66% to 84%, depending on the damage type. Both are in the table below.
-> - **The demo photos include training photos.** Of the 40 road-damage photos used in the search demo, 18 were in the damage model's training set and 2 in its validation set. Only 20 (11 from a held-out fold and 9 from the test set) are photos the model never saw while it was trained or chosen.
-
-**How to read this page.** New words are explained the first time they appear, in **bold**. Every term is also in [docs/GLOSSARY.md](docs/GLOSSARY.md). The math sits in short "The math" boxes. You can skip them and still follow the story.
-
-## The idea in one minute
-
-Picture a passenger who watches the road through the windshield and warns the driver. A good passenger notices two things:
-
-- **What is out there:** a person walking, a parked truck, a traffic cone.
-- **What is wrong with the road:** a pothole, a crack.
-
-A good passenger also knows that a pothole in the lane where someone is walking is more urgent than the same pothole on an empty shoulder.
-
-This project is that passenger, written as software. You give it one photo from a car's front camera. It gives back one **hazard record**. That is a small file that lists the objects, the road damage, whether each damage spot is really on the road, which objects are close to it, and one **hazard score** from 0 to 100.
-
-It joins two earlier projects, `nuscenes-stability` (finds objects) and `defect-detector` (finds road damage), into one pipeline instead of two separate demos.
-
-**What the score means.** A higher score means "look at this sooner". It ranks urgency. It is not the chance of a crash, and it is not a safety certificate. This project is a research and portfolio demo. It does not run on live video, and a self-driving car would need much more work before it could rely on it.
-
-## How it works, step by step
-
-Four steps. Steps 1 to 3 each use a neural network (a program that learned from many labeled examples). Step 4 is a short list of fixed rules.
+This is a research and portfolio project. It is not a safety system, it has not been validated for driving, and its score is not the chance of a crash.
 
 ![A two-lane diagram. Lane A: a photo goes to an object detector, a road finder and a damage classifier, fixed fusion rules combine them into a hazard record with a 0 to 100 hazard score. Lane B: saved records are embedded, found in a database, turned into an answer by a language model, and checked so the answer only cites photos that were found.](docs/images/pipeline.svg)
 
-The picture shows the whole project: lane A is the four steps below, and lane B is the Search section further down.
+## At a glance
 
-### 1. Objects: a **detector** draws boxes
+- **Question.** Two kinds of model were trained on other data: a road-damage classifier (on close-up road photos, RDD2022) and an object detector (on everyday photos, COCO). Do they still work on frames from a self-driving car's camera (nuScenes)? And can fixed rules combine their outputs into an urgency ranking that a person can check by hand?
+- **Method.** A pretrained detector finds objects. A segmentation model marks the road. The road is cut into tiles for the damage classifier. A deterministic formula combines everything. Every number in the results table is generated from `eval/results.json`.
+- **Main results.**
+  - In its own dataset the classifier works. On a sealed RDD2022 test set of 4,745 photos, scored once, precision is 83% to 95% and recall 57% to 76%, depending on the damage type.
+  - On nuScenes frames it mostly raises false alarms: 53 alerts on 404 frames from 10 scenes (one training run), and one reviewer judged only 7 of 52 flagged tiles to be real cracks.
+  - The road mask works as a filter. Only 1 of 2,483 clearly-not-road tiles was flagged.
+- **Negative results.**
+  - Damage pasted into frames is found 60% of the time when it looks large and 5% when it looks small. That is below the project's own 70% bar.
+  - Teaching the detector traffic cones and barriers failed its test on the small nuScenes set.
+  - The detector finds only 39% of pedestrians and 13% of cyclists.
+- **Try it.** `pip install -r requirements-dev.lock && pip install --no-deps -e . && python -m pytest` runs the test suite with no models or data. More is under [Try it](#try-it).
 
-A **detector** is a neural network that looks at a photo and draws **boxes** (rectangles) around things. Each box gets a **label** ("car") and a **confidence**, a number from 0 to 1 that says how sure the network is. We throw away boxes below 0.5, because they are too likely to be mistakes.
+## The problem: dataset shift
 
-Our detector is a standard one called Faster R-CNN, trained by others on a public set of everyday photos called COCO ([ADR 0014](docs/adr/0014-object-detector.md)). We use it as it comes, which people call **zero-shot**: we did not teach it anything about roads.
+RDD2022 photos are taken close to the road, and the damage fills a good part of the picture. A nuScenes front-camera frame is a wide view of a city street. Damage is small and far away, and painted lane markings, crosswalks, shadows and night lighting look like cracks. Nothing in the classifier's training told it what those look like.
 
-Its weakness is that it only knows the 80 things in COCO. It has no word for traffic cones or barriers. Those make up about 20% of everything marked in the nuScenes test photos, and they matter on a road.
+No public dataset labels both objects and road damage in the same driving frames, so no single test can grade the whole pipeline. The evaluation is split into pieces, each with a stated limit:
 
-So we tried teaching it. We **fine-tuned** it, meaning we kept training it on nuScenes photos where cones and barriers were marked. The result was mixed ([ADR 0015](docs/adr/0015-detector-finetune.md)):
-
-- Cones were found well enough in most scenes.
-- Barriers were hard. In new scenes the model almost never found them.
-- The project owner decided to ship the fine-tuned model anyway, but **switched off by default**. The pipeline uses the plain detector unless you set the path to the fine-tuned weights file. A wrong or missing file stops the program with an error instead of quietly using the other model.
-- The weights stay on this machine because the nuScenes license does not allow sharing them.
-
-> **The math.** To decide whether a box is right, we measure how much two boxes overlap. For boxes $A$ and $B$, the **intersection over union** is
-> $$\mathrm{IoU}(A,B)=\frac{|A\cap B|}{|A\cup B|}\in[0,1].$$
-> That is the area they share divided by the area they cover together. 0 means they do not touch and 1 means they are identical. A detection counts as correct when its label matches and its $\mathrm{IoU}$ with a true box is high enough.
-
-### 2. Road: a **segmentation** model colors the road
-
-**Segmentation** means giving every single pixel a label. Our road finder ([ADR 0013](docs/adr/0013-road-mask-model.md)) makes a **road mask**. That is a black-and-white copy of the photo where white means "road" and black means "not road". Without it, the pipeline would call a stain on a building wall or a car roof a "pothole".
-
-### 3. Damage: cut the road into **tiles** and ask a **classifier** about each
-
-A **classifier** is a neural network that looks at one small image and says how likely each category is. We cannot show it the whole photo, because the damage is tiny compared with the full view. So we cut the photo into overlapping squares called **tiles**, each 384 pixels wide, and we only look at tiles that matter:
-
-- We skip any tile that is less than 40% road.
-- We skip any tile that is mostly covered by an object, such as a car.
-
-The remaining tiles go to a classifier called EfficientNet-B4, which learned from a public set of road-damage photos called RDD2022. For each tile it gives one probability per damage type. We flag the tile when the probability passes a cutoff:
-
-| Code | Damage | Flag the tile when probability is at least |
+| Question | How it is measured | Limit |
 |---|---|---|
-| D00 | longitudinal crack (runs along the road) | 0.90 |
-| D10 | transverse crack (runs across the road) | 0.75 |
-| D20 | alligator crack (a web of cracks, like reptile skin) | 0.65 |
+| Does the classifier work in its own domain? | Sealed RDD2022 test split, scored once under a protocol committed first | Same kind of photo as training |
+| How many false alarms on driving frames? | Alerts on all 404 nuScenes front-camera frames, plus one person's review of flagged tiles | 10 scenes; one reviewer; review files missing |
+| Is damage found when it is really there? | Real RDD2022 damage pasted onto nuScenes frames | Pasted damage is easier than real damage |
+| Does it work on real dashcam photos? | 14 Stellenbosch photos, checked by hand | Small, hand-run, not reproducible from this repo |
+
+## How it works
+
+Four steps. Steps 1 to 3 each use a neural network, which is a program that learned from many labeled examples. Step 4 is a short list of fixed rules. New terms are in **bold** the first time and listed in [docs/GLOSSARY.md](docs/GLOSSARY.md).
+
+### 1. Objects: a detector draws boxes
+
+A **detector** draws **boxes** around things in a photo. Each box gets a label ("car") and a **score** from 0 to 1, and boxes scoring under 0.5 are dropped. We use Faster R-CNN weights trained on the everyday-photo dataset COCO, as they come, which is called **zero-shot** ([ADR 0014](docs/adr/0014-object-detector.md)). COCO has no traffic cones or barriers.
+
+> **The math.** Two boxes are compared by how much they overlap, the **intersection over union**:
+> $$\mathrm{IoU}(A,B)=\frac{|A\cap B|}{|A\cup B|}\in[0,1].$$
+> A detection counts as correct when its label matches a true box and $\mathrm{IoU}\ge0.5$.
+
+### 2. Road: a segmentation model marks the road
+
+**Segmentation** gives every pixel a label. A model trained on the comma10k dataset makes a **road mask**: white for road and black for everything else ([ADR 0013](docs/adr/0013-road-mask-model.md)). Without it, a stain on a wall or a car roof could be called a pothole.
+
+### 3. Damage: road-masked tiles and a classifier
+
+Damage is tiny compared with the whole view, so the photo is cut into overlapping 384-pixel **tiles** ([ADR 0002](docs/adr/0002-road-masked-tiling.md)). A tile is skipped if it is less than 40% road or more than 30% covered by a detected object. Each remaining tile goes to an EfficientNet-B4 **classifier**, which started from ImageNet weights and was fine-tuned on RDD2022. It gives one score per damage type, and a tile is flagged when the score reaches its cutoff:
+
+| Code | Damage | Flag when the score is at least |
+|---|---|---|
+| D00 | longitudinal crack (along the road) | 0.90 |
+| D10 | transverse crack (across the road) | 0.75 |
+| D20 | alligator crack (a web of cracks) | 0.65 |
 | D40 | pothole | 0.75 |
 
-The cutoffs differ per type, and they are provisional, not final. If a cutoff is too low, the classifier cries wolf. If it is too high, it misses real damage. A flag where nothing is wrong is a **false alarm** (also called a false positive).
+The scores rank tiles. They are not calibrated probabilities. Flagged tiles of the same type that touch are merged into one box, which keeps the strongest tile's score ([ADR 0016](docs/adr/0016-defect-merge-and-severity.md)).
 
-**Merging.** One long crack lights up several overlapping tiles. So flagged tiles of the same type that touch are merged into one defect. The merged box covers the whole group, and its confidence is the strongest tile's ([ADR 0016](docs/adr/0016-defect-merge-and-severity.md)). On one Norwegian photo, this turned 15 boxes into 2.
-
-**Teaching it what is not damage.** We also trained on **hard negatives**. These are tiles of ordinary road that the classifier wrongly flagged. We showed them to it again with the label "no damage", repeating each one 10 times. That cut false alarms on nuScenes driving photos from 80 to 53, and no damage type lost more than 3 points of recall. (**Recall** is the share of real damage that gets found. The next box explains it.) Details are in the Done table of [docs/ROADMAP.md](docs/ROADMAP.md).
-
-> **The math.** Flag a tile for damage type $c$ when its probability $p_c\ge\tau_c$, where $\tau_c$ is the cutoff in the table. Moving $\tau_c$ trades two things against each other:
+> **The math.** With $TP$ correct flags, $FP$ false alarms and $FN$ misses,
 > $$\text{precision}=\frac{TP}{TP+FP},\qquad \text{recall}=\frac{TP}{TP+FN}.$$
-> Here $TP$ counts correct flags (true positives), $FP$ counts false alarms, and $FN$ counts misses (false negatives). **Precision** answers "when it says damage, how often is it right?". **Recall** answers "of the real damage, how much did it find?". A higher cutoff raises precision and lowers recall. For this project, a miss is worse than a false alarm, so we only accept a new model if recall drops by no more than 3 points for every damage type.
+> Raising a cutoff raises precision and lowers recall. Here a miss is worse than a false alarm, so a new model is accepted only if no damage type loses more than 3 points of recall (the **recall guard**).
+
+**Hard negatives.** The first model flagged many ordinary road tiles. We added 68 of them to training with the label "no damage", repeated 10 times. On the same 404 nuScenes frames, alerts went from 80 (first model) to 53 (this model), and the recall guard passed. A first try with 20 repeats gave 46 alerts but lost 6.6 points of transverse-crack recall, so it failed the guard and was not used. Read 80 to 53 as an observed difference, not a proven effect: each setting was trained once, the kept model was picked using these same frames, and the frames come from only 10 driving scenes, so neighboring frames are near copies.
 
 ### 4. Fusion: fixed rules that combine the answers
 
-**Fusion** takes the objects, the damage tiles and the road mask and applies fixed rules. It does no learning, and the same input always gives the same output. For each damage box $k$, it does three things:
+**Fusion** applies fixed rules. It learns nothing, and the same input always gives the same output. For each damage box $k$:
 
-1. **Is it on the road?** If at least half of the box lies on the road mask, it is on the road. If the road mask is missing, the answer is "unknown", and we treat it as on the road. That way a possible hazard is never hidden.
-2. **Which objects are close?** We measure distance in "object heights". A person far away has a small box and a person nearby has a big one, so measuring in heights treats both fairly. Objects within 3 heights are listed in `near_objects`.
-3. **How urgent is it?** Each object type gets a **vulnerability** number $v$ that says how much harm a hazard could do to it. A person is 1.0, a car is 0.3 and a cone is 0.5. These weights are educated guesses, not measured.
+1. **Is it on the road?** It is if at least half of the box lies on the road mask. If there is no mask, the answer is "unknown" and the box counts as on the road, so a possible hazard is never hidden. A tile that is 40% to 50% road can pass the tile filter in step 3 and be flagged, but its box then counts as off the road and scores 0. Of the chosen model's 53 nuScenes alerts, 4 came from tiles 40% to 60% road, so at most those 4 are affected.
+2. **Which objects are close?** Distance is measured in object heights, so a far person (small box) and a near person (big box) are treated fairly.
+3. **How urgent is it?** Each object type has a **vulnerability** $v$: a person is 1.0, a cone 0.5 and a car 0.3. Each damage type has a **severity weight** $w$: 0.3 for a single crack, 0.6 for an alligator crack and 1.0 for a pothole. These numbers are judgment calls, not measurements.
 
-> **The math.** For object $j$ and damage box $k$, the distance and the relevance are
-> $$d_{jk}=\frac{\text{pixel gap between object bottom-center and damage box}}{\max(h_j,\,16)},\qquad r_{jk}=v_j\,c_j\,e^{-d_{jk}},$$
-> where $h_j$ is the object's box height in pixels and $c_j$ is the detector's confidence. The $e^{-d}$ part makes relevance fade quickly as the object gets farther away. The closeness of the most relevant object is $\pi_k=\max_j r_{jk}$. We take the **maximum**, not the sum, so a crowd cannot inflate the score. The damage score and the frame's **hazard score** are
-> $$s_k=m_k\,w_k\,c_k\,\Bigl(\tfrac12+\tfrac12\pi_k\Bigr),\qquad H=\min\Bigl(1,\ \max_k s_k\Bigr)\ \ (H=0\text{ with no damage}).$$
-> Here $m_k=0$ if the box is confidently off the road and $1$ otherwise. $w_k$ is the **severity weight**: 0.3 for a single crack, 0.6 for an alligator crack and 1.0 for a pothole. These are a first draft chosen by judgment, not measured. $c_k$ is the classifier's probability.
+> **The math.** For object $j$ (box height $h_j$ pixels, detector score $c_j$) and damage box $k$ (classifier score $c_k$):
+> $$d_{jk}=\frac{\text{pixel gap between object bottom-center and damage box}}{\max(h_j,16)},\qquad \pi_k=\max_j\,v_j\,c_j\,e^{-d_{jk}},$$
+> $$s_k=m_k\,w_k\,c_k\,\Bigl(\tfrac12+\tfrac12\pi_k\Bigr),\qquad H=\min\Bigl(1,\ \max_k s_k\Bigr),$$
+> where $m_k=0$ if the box is confidently off the road and 1 otherwise, and $H=0$ when no damage is found. Taking the **maximum** means one dangerous pothole outranks ten harmless cracks, and a crowd cannot inflate the score.
 >
-> **Worked example.** Take a pothole with $c_k=0.8$ on the road ($m_k=1$) and severity high ($w_k=1.0$). With nobody near, $\pi_k=0$, so $s_k=1.0\cdot0.8\cdot0.5=0.40$. Now put a pedestrian ($v=1$, $c=0.9$) half an object height away. Then $r=0.9\,e^{-0.5}\approx0.55$, so $s_k=0.8\cdot(0.5+0.27)\approx0.62$. The same pothole scores 40 alone and 62 with a person beside it. The record stores $H$ between 0 and 1, and the web page shows $\mathrm{round}(100H)$.
+> **Worked example.** A pothole on the road ($m_k=1$, $w_k=1.0$) with score $c_k=0.8$ and nobody near: $\pi_k=0$, so $s_k=0.8\cdot0.5=0.40$. Put a pedestrian ($v=1$, $c=0.9$) half a body height away: $\pi_k=0.9\,e^{-0.5}\approx0.55$, so $s_k=0.8\,(0.5+0.27)\approx0.62$. The page shows $\mathrm{round}(100H)$: 40 alone, 62 with the person.
 
-Because the frame's score is the **maximum** over all damage, one dangerous pothole outweighs ten harmless cracks. That was a deliberate choice.
+**What the score is.** The hazard score is an experimental, uncalibrated ranking of urgency. It is not the probability of a crash, a measured risk or a safety rating. A score of 0 means the model found no damage on the road, not that the road is safe: the model misses most small and distant damage. Without a nearby object the score cannot exceed 50. Because the detector misses most pedestrians, a pothole next to an unseen person can score about half of what it should.
 
-The score ranks urgency. It is not the probability of a crash.
+### 5. Search and grounded answers
 
-## Search: ask questions about saved photos
+Each analyzed photo becomes a record that can be searched ([ADR 0017](docs/adr/0017-search-core.md) to [ADR 0019](docs/adr/0019-search-api.md)). OpenCLIP turns photos and text into **embeddings** (lists of numbers that are close for similar things). Qdrant finds the nearest ones by photo, by description, or by both combined with reciprocal rank fusion. A language model then answers from the retrieved records only and must cite photo ids. Code rejects any cited id that search did not return. This makes the answer **grounded** in what search found, but grounded is not the same as true: answers were graded against the records, not the photos. Each visitor's uploads stay in a private session.
 
-Each analyzed photo becomes a record. The search part lets you ask questions across many records. It works in four steps ([ADR 0017](docs/adr/0017-search-core.md), [ADR 0018](docs/adr/0018-grounded-answers.md), [ADR 0019](docs/adr/0019-search-api.md)):
+## Results
 
-1. **Embed.** An **embedding** turns a photo, or a sentence, into a list of numbers so that similar things get similar numbers. We use a model called OpenCLIP, which can do this for both photos and text.
-2. **Find.** A database called Qdrant stores the lists of numbers and finds the closest ones. A search can use the photo's numbers, the description's numbers, or both fused together, plus filters such as "only frames with a pothole".
-3. **Answer.** A language model (Claude, or a model running on your own computer) reads only the question and the records that were found. It must cite photo ids in brackets.
-4. **Check.** The code checks every cited id against the records that were found. A made-up id is reported and hidden. If nothing was found, the language model is not called at all.
-
-This is called **grounded** answering: the answer may only use what search found. Each visitor has a private session, so one visitor can never see another visitor's uploaded photos. The measured results are in the table below. In short, among the top 5 results, search finds about half of the photos it should (0.54 when text and photo are fused; random order finds 0.18), and the written answers cite exactly the right photos on most of the questions that have an answer. The questions come from the nuScenes labels, so the match against how real people phrase questions is untested. A second search check on 40 road-damage photos is described under the results table.
-
-## The hosted demo
-
-The demo is one container on a Hugging Face Space (CPU only), with the photo index kept in Qdrant Cloud. It is private while the release review is pending, so there is no public link yet.
-
-- **The photos.** 60 demo photos: 40 road photos from outside the United States (the Czech Republic, India, Japan and Norway) from the RDD2022 dataset, and 20 pothole photos from Stellenbosch University in South Africa. The site's `/credits` page names the authors. Visitors can also upload their own photo, which stays in their private session.
-- **The models.** The object finder (COCO weights), the road finder (comma10k weights) and the photo-search model (OpenCLIP) are public downloads. The damage classifier is ours, trained on RDD2022 road tiles, kept in a private repo and fetched at start. The object finder, road finder and damage classifier are each checked against a fixed fingerprint (a SHA-256 hash), and the container stops if one does not match. The photo-search model (OpenCLIP) is fetched by a pinned version of its library, but its file is not hash-checked. No nuScenes photos and no detector fine-tuned on nuScenes are in the demo.
-- **Limits.** The Space runs on a free-tier CPU, so analyzing a new photo takes seconds, and the Space may go to sleep when nobody visits. In a first manual check on the Space, 9 analyses took a median of 0.9 seconds on the server (0.7 to 4.8 seconds); the photo sizes were not recorded, so treat this as a rough guide. In Docker on a PC's CPU, five demo photos took about 5 to 6 seconds each. With no language model on the Space, Search shows the matching photos and says the written answer is unavailable. Claude can write the answers only if the server owner sets a Claude key, which is off for now.
-- **Safety.** Uploads are size-limited and rate-limited. A photo is turned into pixels and dropped, so any location data in it is never stored.
-- **Licenses.** The demo is non-commercial. The photo licenses rest on the owner's assumption, not a verified license (see Limits below).
-
-How it is put together and how to deploy it: [docs/DEPLOY.md](docs/DEPLOY.md). What a reviewer checks before it goes public: [docs/RELEASE_REVIEW.md](docs/RELEASE_REVIEW.md).
-
-## What we have measured so far
-
-All numbers below come from our own evaluation code (`eval/`). Where a number counts something, it comes with a 90% range. A **90% range** (a Wilson interval) says: "if we saw $k$ successes in $n$ tries, the true rate is probably between these two values." Few tries make a wide range, so a range is more honest than a single number.
-
-> **The math.** With $k$ successes in $n$ tries and observed rate $\hat p=k/n$, the range is
-> $$\frac{\hat p+\frac{z^2}{2n}\pm z\sqrt{\frac{\hat p(1-\hat p)}{n}+\frac{z^2}{4n^2}}}{1+\frac{z^2}{n}},\qquad z\approx1.645.$$
-> The search rows are different. Each question gets a score between 0 and 1, not a pass or fail, so their range comes from re-drawing the set of questions many times (resampling).
+All numbers come from `eval/results.json` through `python -m tools.build_results`, and a test fails if this table and the file disagree. Counts carry a **90% range** (a Wilson interval) where one is meaningful. Rows marked *pasted-patch* come from a test that pastes real damage onto driving frames, which is easier than finding real damage.
 
 <!-- results:start -->
 | Measure | Result | In `eval/results.json` |
 |---|---|---|
 | Tile classifier on RDD2022 validation tiles, precision / recall per class | D00 95% / 57% · D10 85% / 61% · D20 88% / 72% · D40 92% / 57% | `classifier.validation` |
 | Tile classifier on the RDD2022 test split (4,745 images never used for training or choosing; run once), precision / recall per class | pooled: D00 95% / 58% · D10 83% / 59% · D20 89% / 76% · D40 91% / 57%; all tiles: D00 80% / 58% · D10 66% / 59% · D20 84% / 76% · D40 81% / 57% (precision / recall; pooled is comparable to the validation row) | `classifier.test_split` |
-| False alarms on 404 nuScenes driving frames (alerts per frame) | baseline 0.198 (80 alerts), chosen 0.131 (53 alerts, 90% range 0.106 to 0.161) | `classifier.nuscenes` |
-| Flagged nuScenes tiles that a reviewer called a real crack | baseline 6 of 79 (8%), chosen 7 of 52 (13%, 90% range 7% to 23%) | `classifier.nuscenes.*.buckets` |
-| Clean road tiles the classifier still flags (23 held-out tiles) | baseline 23 of 23, chosen 13 of 23 | `classifier.probe` |
+| False alarms on 404 nuScenes driving frames (alerts per frame) | baseline 0.198 (80 alerts) · hn1-repeat20 0.114 (46 alerts) · hn2-repeat10 0.131 (53 alerts, chosen). One training run each, and the chosen run was picked using these same frames, so no range is given | `classifier.nuscenes` |
+| Flagged nuScenes tiles that one reviewer called a real crack | baseline 6 of 79 (8%), chosen 7 of 52 (13%). The review files are missing, so these counts cannot be re-checked | `classifier.nuscenes.*.buckets` |
+| Clean road tiles still flagged: tiles the baseline wrongly flagged, from training photos, kept out of the hard-negative training | baseline 23 of 23 (all, by how they were picked), chosen 13 of 23 | `classifier.probe` |
 | Non-road tiles flagged (nuScenes, shipped thresholds) | 1 of 2,483 tiles with under 5% road (0.04%, 90% range 0.01% to 0.18%); 5 of 1,701 tiles with 5% to 40% road, which the pipeline skips (0.29%, 90% range 0.14% to 0.60%) | `classifier.non_road_false_positives` |
 | Pasted-patch test: damage found on the road | 54 of 170 (32%, 90% range 26% to 38%); by patch width under 64 / 64 to 128 / 128 px and up: 5% / 30% / 60% | `synthetic_fusion.on_road` |
 | Pasted-patch test: off-road patches reported as defects | 0 of 45 | `synthetic_fusion.off_road` |
 | Pasted-patch test: `in_road` agrees with the hand-drawn road | 52 of 54 (96%, 90% range 89% to 99%) | `synthetic_fusion.in_road` |
 | Pasted-patch test: objects near a defect | 71% of the true neighbors found, 88% of those reported correct | `synthetic_fusion.near_objects` |
 | Pasted-patch test verdict | FAIL: detection rate, large patches: 0.60 is below the minimum 0.70 | `synthetic_fusion.verdict` |
-| Effective range, from the pasted-patch test | defects 128 px wide or more in the frame (about 4.95 m ahead for a 0.5 m wide defect) are found 60% of the time; 64 to 128 px (between about 4.95 and 9.89 m) 30%; under 64 px (farther than about 9.89 m) 5% | `effective_range` |
+| Pasted-patch test: found rate by how wide the defect looks | defects 128 px wide or more in the frame are found 60% of the time, 64 to 128 px 30%, under 64 px 5%. Illustration only, not a measured distance: by the pinhole-camera model a 0.5 m wide defect looks 128 px wide about 4.95 m ahead and 64 px wide about 9.89 m ahead | `effective_range` |
 | Zero-shot COCO detector on nuScenes (six cameras, cutoff 0.5), precision / recall | pedestrian 42% / 39% · cyclist 11% / 13% · motorcycle 37% / 13% · car 45% / 60% · truck 46% / 39% · bus 54% / 40% | `detector.fine_tune.old_classes` |
 | Fine-tune for cones and barriers, held-out nuScenes scenes | cones: precision 74%, recall 58% over 4 scenes, but only 1 scene reaches both limits alone; barriers: 2 of 1511 found. FAIL: the zero-shot detector stays | `detector.fine_tune` |
 | Real dashboard photos (14 dashboard photos, Stellenbosch pothole dataset, South Africa) | 10 of 44 marked potholes found; 15 other boxes (not necessarily mistakes). Run by hand, not reproducible from this repo | `real_photo_check` |
-| Retrieval (RAG) | Recall at 5 on 404 nuScenes frames and 21 queries made from the annotations: description 0.41, photo 0.43, both fused 0.54, random order 0.18 (1.0 is perfect) | `retrieval` |
-| Written answers (RAG) | 36 questions, top 5 photos given; claude-haiku-5-5 alone: 22 of 23 answerable questions cited exactly the right photos, $0.00017 each; claude-sonnet-5-5 alone: 20 of 23 answerable questions cited exactly the right photos, $0.00338 each; claude-haiku-5-5 then claude-sonnet-5-5: 22 of 23 answerable questions cited exactly the right photos, $0.00017 each; qwen2.5:14b (local): 23 of 23 answerable questions cited exactly the right photos, $0.00000 each. Checked against the records the model was given, not the photos | `answers` |
+| Retrieval (RAG) | Recall at 5 on 404 nuScenes frames and 21 queries made from the annotations, with 90% ranges: description 0.41 (0.26 to 0.56), photo 0.43 (0.27 to 0.59), both fused 0.54 (0.39 to 0.70), random order 0.18 (0.14 to 0.22). Recall at 5 is the relevant frames in the top 5 divided by the smaller of 5 and the number of relevant frames (1.0 is perfect) | `retrieval` |
+| Written answers (RAG) | 36 questions, top 5 photos given. Answerable questions where the answer cited exactly the right photos: claude-haiku-5-5 alone: 22 of 23; claude-sonnet-5-5 alone: 20 of 23; claude-haiku-5-5 then claude-sonnet-5-5: 22 of 23; qwen2.5:14b (local): 23 of 23. Questions no photo answers where the answer still cited a photo (any citation counts, including a refusal that lists the photos it checked): claude-haiku-5-5 alone: 9 of 13; claude-sonnet-5-5 alone: 11 of 13; claude-haiku-5-5 then claude-sonnet-5-5: 9 of 13; qwen2.5:14b (local): 6 of 13. Answers that cited a photo id search did not return: claude-haiku-5-5 alone: 0; claude-sonnet-5-5 alone: 0; claude-haiku-5-5 then claude-sonnet-5-5: 0; qwen2.5:14b (local): 3. Cost per question: claude-haiku-5-5 alone: $0.00017; claude-sonnet-5-5 alone: $0.00338; claude-haiku-5-5 then claude-sonnet-5-5: $0.00017; qwen2.5:14b (local): $0.00000. The cascade passed a question to the larger model 0 times. Graded against the records given to the model, not the photos: a valid citation does not show that the answer is true | `answers` |
 <!-- results:end -->
 
-Rows marked *pasted-patch* come from a test that pastes real damage patches onto driving photos, because no dataset has both objects and road damage labeled. It is easier than real damage, so those numbers are not real-world accuracy.
+How to read these numbers:
 
-**Search on 40 road-damage photos (run by hand with `python -m tools.eval_corpus_retrieval`, not in `eval/results.json`).** Five questions made before the run: a road with a longitudinal crack, a transverse crack, an alligator crack, a pothole, and no damage. A photo counts as right when the dataset's own boxes say so. Among the top 5 results, random order finds 0.32 of the right photos, searching with the photo's numbers alone finds 0.36 (90% range 0.24 to 0.48), searching with the written description alone finds 0.76 (0.64 to 0.88), and the two fused find 0.52 (0.36 to 0.68). The fused search beat random by the margin fixed in advance, but barely. Photo search alone is no better than random here, because damage is a small part of a 600 px photo, and the written description does most of the work. With only 5 questions and one photo set, treat this as a direction, not a guarantee. Also, 20 of the 40 photos were in the damage model's training or validation set, and the written descriptions are built from what that model found, so the description search may do better here than it would on new photos.
+- **The alert counts are observations, not proven effects.** One training run per setting, a model chosen on the frames it is scored on, and 404 frames from 10 scenes leave too little independent data for a range. One person sorted the flagged tiles, and the review files are missing.
+- **The 90% ranges assume independent tiles, patches or questions.** Tiles from one photo and photos from one scene are alike, so the real uncertainty is wider than shown.
+- **The pasted patches come from the RDD2022 test split**, so the sealed test's photos had already been used once, in this test, before the sealed test was scored. Per the protocol in [docs/EVALUATION.md](docs/EVALUATION.md), they were not used for training or for choosing the checkpoint or thresholds. The meters in the size row are a pinhole-camera illustration for an assumed 0.5 m defect, not a measured range.
+- **Search.** Combining photo and description search scores highest (0.54 against 0.43 and 0.41), but the ranges overlap, so it does not clearly beat either one alone.
+- **Answers.** A citation check proves where an answer came from, not that it is right. Of the 13 questions that no photo answers, 6 to 11 still got a cited photo (qwen2.5:14b 6, the three Claude setups 9 to 11). That is not a count of wrong claims: any citation counts, including a refusal that lists the photos it checked, and the answer text was not saved. The local qwen2.5:14b model also cited a photo id that search never returned in 3 answers. The answer test used qwen2.5:14b; the app's default local model, llama3.2, was not graded.
+- **What has been reproduced.** In an AI-run acceptance audit in December 2026, on the owner's machine at commit `b8a684a`, re-running the evaluation tools gave exactly the recorded classifier validation, nuScenes alert, probe, non-road, pasted-patch and retrieval numbers, and the front-camera detector numbers in `detector.zero_shot` (not shown in the table). Exact agreement is expected only on the same machine and library versions, and the run logs are not committed. These were not re-run, each for its own reason:
+  - the sealed test, which by design is scored only once;
+  - the answer test, which calls a paid API;
+  - the six-camera detector row and the cone and barrier fine-tune (`detector.fine_tune`), which the audit did not re-run;
+  - the reviewer counts and the dashcam check, which cannot be rerun from this repo.
 
-The pattern: **large damage close to the camera is found, and small, far damage mostly is not.** A pothole 30 meters away is only a few pixels wide. We report this as a limit, not a detail we can easily fix. The "effective range" row above says how large a defect must look to be found.
+  The table's rows were produced at different commits and on different dates, each recorded in `eval/results.json`. Seven of the 8 commits recorded there, and the commit that trained the shipped classifier, are not in this repository's main history. The classifier's training settings live in its checkpoint file, not in git. Retraining it exactly from a fresh clone is therefore not possible.
+
+A second check of search, on 40 road-damage photos, was run by hand and is described in [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## What did not work
 
-- **The first detector fine-tune.** We trained 10 models, each holding out one nuScenes scene, and graded each only on the scene it never saw. Cones were found and judged right often enough across scenes. But only one scene cleared the limits on its own, and barriers were almost never found in a new scene (they appear in only 3 of the 10 scenes). By the plan, the plain detector stayed. A second round with 66 scenes passed the automatic checks, and the owner then chose to ship the result switched off by default ([ADR 0015](docs/adr/0015-detector-finetune.md)).
-- **The pasted-patch test failed one of its four checks.** Large patches were found 60% of the time, and the minimum was 70%.
-- **Real dashboard photos.** On 14 photos from a South African pothole dataset, the pipeline found 10 of 44 marked potholes. It did best when the damage was large in the frame.
+- **Teaching the detector cones and barriers.** Ten models, each holding out one nuScenes mini scene, failed the limits set in advance: cones were found, barriers almost never ([ADR 0015](docs/adr/0015-detector-finetune.md)). A second round on 66 scenes from the larger nuScenes set is recorded in ADR 0015 as passing its checks, but those numbers are not in `eval/results.json` and were not re-checked. The owner shipped that 8-class detector switched off by default. Its weights stay on the owner's machine under the nuScenes terms.
+- **The pasted-patch test failed one of its four checks.** Large patches were found 60% of the time, against a minimum of 70%.
+- **Real dashcam photos.** On 14 photos from a South African pothole dataset, the pipeline found 10 of 44 marked potholes. This was checked by hand.
+- **A second fine-tune on hand-labeled nuScenes tiles** was never completed. Its trial run failed the D10 recall guard set before the run, and the full cross-validation was not run (commit `9359c1e`). The owner's notes, which are not committed, add that a control run with no new tiles also failed that guard, so the guard could not tell the new tiles' effect from the drift of extra training. The tool is in [archive/](archive/README.md).
 
-## Limits and open problems
+## Limits
 
-- **Small data.** nuScenes mini has 10 scenes (about 400 front-camera frames). In it, night driving and the Singapore district Holland Village are the same scenes, so you cannot tell "night" apart from "that place". It is for checking that the pipeline works, not for sweeping conclusions.
-- **Domain gap.** The classifier learned from close-up road photos, but a windshield frame is a wide view. Tiling only the road ([ADR 0002](docs/adr/0002-road-masked-tiling.md)) is our fix, and the numbers above show it is only partly working.
-- **Painted markings.** The most common false alarm is painted road markings (crosswalks, lane dashes and arrows) that the classifier mistakes for transverse cracks. We kept the cutoff for that class where it is, because only two real cracks were available to tune it, which is too few.
-- **Label names.** The original `defect-detector` repo had the four damage codes mapped to the wrong names. The mapping above matches the RDD2022 paper and the annotation files, and `tests/defects/test_label_mapping.py` pins it.
-- **No ground truth for fusion.** No dataset has both objects and road damage labeled. The paste test is the substitute, and it is easier than real damage.
-- **Severity is a guess from the damage type** (single cracks low, alligator crack medium, pothole high). It ignores the size and depth of the damage, and the weights were chosen by judgment, not measured.
-- **Photos, not video.** One photo at a time. There is no tracking over time and no live camera input.
-- **Licenses.** nuScenes images and any model fine-tuned on them stay on this machine and are non-commercial; the hosted demo uses none of them. The demo shows 40 non-US RDD2022 photos and 20 Stellenbosch photos, credited, as a non-commercial demo. RDD2022 names no license in one source and CC BY-SA 4.0 in another, so we use the strictest reading and never use its US subset. The photo licenses, and a few model licenses (the COCO weights, the road model's pre-training), rest on the owner's assumption that non-commercial use is fine. They are not verified and no lawyer has reviewed them. A photo is removed if its author asks. See [docs/DATA_AND_LICENSES.md](docs/DATA_AND_LICENSES.md).
-- **Evaluation is mostly, not fully, automatic** ([ADR 0007](docs/adr/0007-no-hand-labeling-eval.md)). The two hand steps are the road outlines drawn on 30 photos for the paste test and one person's review of flagged tiles.
+- **Small, clustered data.** nuScenes mini has 10 scenes (404 front-camera frames). Night driving and one Singapore district are the same scenes, so "night" cannot be told apart from "that place".
+- **Painted markings** (crosswalks, lane dashes, arrows) are the most common false alarm. They read as transverse cracks.
+- **Real-world recall is unknown.** The only real-photo check is the hand-run 10 of 44.
+- **Severity comes from the damage type only.** It ignores size and depth.
+- **Photos, not video.** There is no tracking over time and no live camera input.
+- **Demo photos.** Of the 40 RDD2022 photos in the demo, 18 were in the classifier's training set and 2 in its validation set.
+- **Labels.** The original `defect-detector` repo mapped the damage codes to the wrong names. The mapping above follows the RDD2022 paper and annotation files, and `tests/defects/test_label_mapping.py` pins it.
 
-## Not done yet
+## Data, licenses and credits
 
-- **The release review.** A person who has not seen the build checks the exact bundle that will go online ([docs/RELEASE_REVIEW.md](docs/RELEASE_REVIEW.md)). Until that is done, the Space stays private.
-- **The public link and the walkthrough video.**
-- **Claude as the hosted answer writer.** Not tried in Docker or on the Space (it needs a key and a live test of the monthly spend cap).
-- **A second machine.** The Docker images have been run on one PC only. The hosted Space has had a first manual check, not a full smoke test.
+- **nuScenes.** This project uses the nuScenes dataset by Motional ([nuscenes.org](https://www.nuscenes.org)) under CC BY-NC-SA 4.0 and the nuScenes Terms of Use. It is used for evaluation and for two local fine-tuning experiments. The numbers above that come from nuScenes fall under the same terms. No nuScenes images and no nuScenes-trained weights leave the owner's machine. This project is not affiliated with or endorsed by Motional.
+- **RDD2022.** The classifier was trained and tested on all five RDD2022 countries, including the US subset, which is Google Street View imagery. For the shipped model's fold, US photos were 2,895 of 19,358 training photos, 349 of 2,151 validation photos and 742 of 4,745 sealed-test photos (counted from the local `splits.json`, whose SHA-256 is recorded in `eval/test_split_protocol.json`). US photos are excluded only from the demo photo set and from the pasted-patch test. Google's terms for those photos have not been checked, so the classifier weights are kept private. RDD2022's own sources disagree on its license, so the strictest reading is used: non-commercial, with attribution and share-alike.
+- **Stellenbosch pothole photos** (Nienaber, Kroon and Booysen, Stellenbosch University): CC0 according to the Kaggle and Dataset Ninja listings, which is not verified at the authors' page. The owner states that the authors allow non-commercial use, so the photos are used for non-commercial purposes only.
+- **Models.** The COCO detector (torchvision), the comma10k road model, OpenCLIP, and ImageNet pretraining via timm. The app's `/credits` page lists each one.
+
+Several licenses are unverified, the owner's open decisions are listed, and none of this is legal advice. Details are in [docs/DATA_AND_LICENSES.md](docs/DATA_AND_LICENSES.md).
+
+## How this was built
+
+AI coding assistants (Claude Code and Codex) wrote code, tests and documentation for this project from written briefs, and reviewed each other's pull requests. The rules they worked under are in [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md). Their briefs, prompt history and review reports are kept in [docs/archive/](docs/archive/README.md). In December 2026, Claude Code audited the project's claims and made the corrections the owner approved; that audit is not the independent review that [docs/RELEASE_REVIEW.md](docs/RELEASE_REVIEW.md) requires. Commit messages do not always name the assistant that wrote a change, so this section is the record of AI assistance. Decisions recorded as the owner's are marked as such where they appear, for example in [docs/DATA_AND_LICENSES.md](docs/DATA_AND_LICENSES.md), [docs/ROADMAP.md](docs/ROADMAP.md) and [ADR 0015](docs/adr/0015-detector-finetune.md).
 
 ## Try it
 
-This runs the stub API, which gives fixed fake answers and needs no models:
+Run the tests and the API in **demo mode**, which needs no models or data. Demo mode returns fixed sample answers instead of running any model, and the web app labels it with a banner:
 
 ```
 pip install -r requirements-dev.lock && pip install --no-deps -e .
-uvicorn api.main:app --port 8000      # then open http://localhost:8000/docs
 python -m pytest
+uvicorn api.main:app --port 8000      # then open http://localhost:8000/docs
+cd web && npm ci && npm run dev       # needs Node 22 or newer; open http://localhost:3000
 ```
 
-To use the web page (it needs Node 22 or newer):
-
-```
-cd web && npm ci && npm run dev      # then open http://localhost:3000, with the API running on port 8000
-```
-
-It shows the hazard score on a 0 to 100 gauge, explains each result in plain language, and can replay what the pipeline did to your photo (see [web/README.md](web/README.md)).
-
-To run the real models in Docker (the weights must be on disk first; the commands and the mounts are described in `docker/compose.real.yml`):
+To run the real models, the weights must be on disk first. Set `USE_STUBS=0` and `DEFECT_CHECKPOINT`, then run `python -m tools.smoke_analyze`, or use Docker (`docker/compose.real.yml` describes the mounts):
 
 ```
 docker compose -f docker/docker-compose.yml -f docker/compose.real.yml up -d --build api
-# add: --profile llm            for a local language model (Ollama)
-# add: -f docker/compose.gpu.yml   for an NVIDIA graphics card (CUDA 12.8)
 ```
 
-To run the real models on a photo without Docker, set `USE_STUBS=0` and the `DEFECT_CHECKPOINT` environment variable (the app reads real environment variables, not `.env`), then run `python -m tools.smoke_analyze`. All commands are in [AGENTS.md](AGENTS.md) section 4.
+A hosted demo (a Hugging Face Space with Qdrant Cloud) exists. It stays private until someone who did not build it completes the release review in [docs/RELEASE_REVIEW.md](docs/RELEASE_REVIEW.md) ([docs/DEPLOY.md](docs/DEPLOY.md) explains the setup). All commands are in [AGENTS.md](AGENTS.md) section 4.
 
-## Where to read more
+## More documentation
 
 | Document | What it is |
 |---|---|
-| [docs/ROADMAP.md](docs/ROADMAP.md) | What is done, what is next, what "production-ready" means |
+| [docs/EVALUATION.md](docs/EVALUATION.md) | How each evaluation works, its metrics and caveats |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Data flow, the `HazardRecord` format, the API |
+| [docs/DATA_AND_LICENSES.md](docs/DATA_AND_LICENSES.md) | Datasets, models, licenses, open owner decisions |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Every finished task with its result, and what is open |
+| [docs/adr/](docs/adr/0000-template.md) | Decision records: why each choice was made |
 | [docs/GLOSSARY.md](docs/GLOSSARY.md) | Every term in one place |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Data flow, `HazardRecord`, API |
-| [docs/EVALUATION.md](docs/EVALUATION.md) | The three evaluations, metrics, caveats |
-| [docs/QUALITY_BAR.md](docs/QUALITY_BAR.md) | Evidence standards and the core-first gate |
-| [docs/DATA_AND_LICENSES.md](docs/DATA_AND_LICENSES.md) | Datasets, licenses, what may ship where |
-| [docs/adr/](docs/adr/0000-template.md) | Decision records (why each choice was made) |
-| [SPEC.md](SPEC.md), [BUILD_PLAN.md](BUILD_PLAN.md), [ENGINEERING.md](ENGINEERING.md) | Spec, build plan, engineering practices |
-| [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md), [CONTRIBUTING.md](CONTRIBUTING.md) | Rules for coding agents and contributors |
-| [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md), [docs/RUNBOOK.md](docs/RUNBOOK.md) | Machines and versions; known failures |
-| [docs/SOURCE_REPOS.md](docs/SOURCE_REPOS.md), [CONTRACT_CHANGELOG.md](CONTRACT_CHANGELOG.md) | The two source projects; interface changes |
-| [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md), [docs/TRACEABILITY.md](docs/TRACEABILITY.md), [docs/PROMPT_HISTORY.md](docs/PROMPT_HISTORY.md), [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md), [docs/agents/](docs/agents/00-scaffold.md) | Project-management records |
-
-Repo: `joshlaubach/av-road-hazard` (public). Audience: portfolio and recruiters.
+| [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md), [CONTRIBUTING.md](CONTRIBUTING.md) | Rules for contributors and coding agents |
+| [docs/archive/](docs/archive/README.md), [archive/](archive/README.md) | Retired planning records and experiment tools |
 
 ## License
 
-MIT (a recommendation recorded as the default, not a final owner decision). Third-party datasets have their own terms: see [docs/DATA_AND_LICENSES.md](docs/DATA_AND_LICENSES.md).
+MIT, recorded as the default rather than a final owner decision. Datasets and models have their own terms: see [docs/DATA_AND_LICENSES.md](docs/DATA_AND_LICENSES.md).

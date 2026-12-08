@@ -1,7 +1,7 @@
 """Reading RDD2022 Pascal VOC annotations: codes, boxes and image lookup.
 
 Purpose: the small shared layer under dataset building, annotation validation and the label-check
-tool (tools/label_check.py). Library code only; it prints nothing and writes nothing.
+tool (archive/tools/label_check.py). Library code only; it prints nothing and writes nothing.
 
 The annotation files are Pascal VOC XML. Codes outside EXPECTED_CODES are the caller's to count and
 report, never to drop silently.

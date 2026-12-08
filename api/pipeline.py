@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import numpy as np
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from api.models import TracedAnalysis
 from api.trace import build_trace
@@ -42,10 +42,15 @@ class InvalidImage(ValueError):
 
 
 def decode_image(data: bytes) -> np.ndarray:
-    """Decode uploaded bytes into an RGB uint8 array of shape (height, width, 3).
+    """Decode uploaded bytes into an upright RGB uint8 array of shape (height, width, 3).
 
     The pixel cap is checked from the file header before decoding, so a tiny file that expands to
     a huge image (a "decompression bomb") is rejected without allocating the memory first.
+
+    Phones often store a photo sideways and add an EXIF orientation tag that says how to turn it.
+    Browsers apply that tag when they show the photo, so the pixels are turned the same way here:
+    the models then see the photo as people do, and the boxes and image_size (width, height) match
+    the picture on the page. Turning never changes the pixel count, so the cap above still holds.
     """
     max_pixels = get_config()["api"]["max_image_pixels"]
     try:
@@ -53,7 +58,8 @@ def decode_image(data: bytes) -> np.ndarray:
             if img.width * img.height > max_pixels:  # header only; pixels not decoded yet
                 raise InvalidImage("image dimensions too large")
             img.load()
-            return np.asarray(img.convert("RGB"))
+            upright = ImageOps.exif_transpose(img)
+            return np.asarray(upright.convert("RGB"))
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise InvalidImage("could not decode image") from exc
 

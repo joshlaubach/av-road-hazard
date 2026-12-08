@@ -2,7 +2,7 @@ Purpose: evaluation protocol for av-road-hazard: the three automatic evaluations
 
 # Evaluation
 
-No hand labeling: all evaluation is automatic, and the plan rejects hand-labeling about 100 frames. <!-- F:U-10 --> Rejected alternatives: hand-labeling, and only separate evaluation without a fusion check. Three automatic checks: per-model metrics, retrieval tests auto-generated from nuScenes annotations, and a synthetic fusion test pasting RDD2022 defect patches onto nuScenes road regions at known positions. <!-- F:R-06 --> See [adr/0007-no-hand-labeling-eval.md](adr/0007-no-hand-labeling-eval.md).
+No hand labeling was the plan: evaluation is automatic, and the plan rejected hand-labeling about 100 frames. <!-- F:U-10 --> One exception came later: one reviewer looked at every tile the classifier flagged on the nuScenes frames (109 tiles in 3 batches) to tell real cracks from false alarms. That review has a single reviewer and its files are missing, so the README reports its counts with those limits. Rejected alternatives: hand-labeling, and only separate evaluation without a fusion check. Three automatic checks: per-model metrics, retrieval tests auto-generated from nuScenes annotations, and a synthetic fusion test pasting RDD2022 defect patches onto nuScenes road regions at known positions. <!-- F:R-06 --> See [adr/0007-no-hand-labeling-eval.md](adr/0007-no-hand-labeling-eval.md).
 
 ## Why a synthetic fusion test
 
@@ -12,7 +12,7 @@ Fusion has no ground truth: nuScenes has no road-defect labels and RDD2022 has n
 
 | Model | Metrics | Source of metric code |
 |---|---|---|
-| Detector | Precision, recall, F1 (micro, IoU-matched), COCO AP via `torchmetrics`, slices by day/night, traffic density, location, rain | Reuse `nuscenes-stability` metrics (`src/metrics.py`, `src/utils_nuscenes.py`) |
+| Detector | Precision, recall, F1 (micro, IoU-matched), AP@0.50 (COCO-style, reimplemented), slices by day/night, traffic density, location, rain | `eval/models.py` and `eval/detector.py`, with the matching rule of the `nuscenes-stability` source repo (see AP method below) |
 | Defect classifier | Macro-F1 on the RDD2022 validation split; per-class F1; false-positive rate on non-road tiles; macro-AUROC (not reported by the source) | New in `eval/models.py` |
 
 Validation: the headline classifier numbers are measured on the fold-0 validation tiles, the same split that chose the checkpoint, so they are not a hold-out. The RDD2022 test split (the `test` key of `splits.json`, 4,745 images) is never used for training, choosing the checkpoint or choosing thresholds; it is scored once, through `tools/eval_test_split.py` (see Test split (sealed) below). The detector split is by scene (deterministic 80/20 by sorted scene token), never by frame; tune only on validation.
@@ -42,7 +42,7 @@ Implemented in `eval/models.py` as pure functions; the detector scene split, gro
 |---|---|
 | Detector, "found" | Same label and IoU >= 0.5, matched greedily by descending score (same rule as the source repo, so the F1 0.534 and AP@0.50 0.312 baselines stay comparable). |
 | Detector, numbers | Precision, recall, F1 at a score threshold (micro-averaged), AP@0.50 per class then averaged, and recall by ground-truth object-size bin. Bin cutoffs are arguments, set from the data. |
-| AP method | COCO-style 101-point interpolation, reimplemented. It can differ slightly from `torchmetrics`, so check both on the same predictions before comparing with the 0.312 baseline. |
+| AP method | COCO-style 101-point interpolation, reimplemented in `eval/models.py` (`torchmetrics` is not a dependency). Other AP code can give slightly different numbers on the same predictions, so a small gap from the 0.312 baseline may come from the AP code, not the detector. |
 | Defect classifier | Scored per tile. Per-class precision, recall, F1, macro-F1, macro-AUROC, and the headline: recall at a fixed false-positive rate on non-road tiles (the cap is set after the baseline run). |
 | Domain gap | On synthetic frames, detection rate against distance and tile size, which gives the effective detection range. |
 | Video | Share of known pasted defects seen in at least one processed frame, looks per defect, processing time per clip. Not yet implemented. |
@@ -72,7 +72,11 @@ Rule: run once. No checkpoint, threshold or config may be chosen or changed usin
 
 ## Evaluation 2: retrieval
 
-Queries are auto-generated from nuScenes ground-truth annotations, for example "frames with a pedestrian at night". Answers are derived from the same annotations (category, scene conditions such as night, location). Score recall@k against the annotation-derived answers. Query templates and k values are defined in the G brief. nuScenes v1.0-mini is enough to build and test but too small to show retrieval quality; scale to v1.0-full (700 scenes) once the pipeline works. <!-- F:R-10 -->
+Queries are auto-generated from nuScenes ground-truth annotations, for example "frames with a pedestrian at night". Answers are derived from the same annotations (category, scene conditions such as night, location). Score recall@k against the annotation-derived answers: recall@k = (relevant frames in the top k) / min(k, number of relevant frames), so 1.0 is perfect even for a query with fewer than k relevant frames. Query templates and k values were set in the G brief ([archive/agents/G-eval-data.md](archive/agents/G-eval-data.md)) and are implemented in `eval/retrieval.py`. nuScenes v1.0-mini is enough to build and test but too small to show retrieval quality; scale to v1.0-full (700 scenes) once the pipeline works. <!-- F:R-10 -->
+
+### Search on 40 road-damage photos (run by hand, not in `eval/results.json`)
+
+Run with `python -m tools.eval_corpus_retrieval`. Five questions made before the run: a road with a longitudinal crack, a transverse crack, an alligator crack, a pothole, and no damage. A photo counts as right when the dataset's own boxes say so. Among the top 5 results, random order finds 0.32 of the right photos, searching with the photo's numbers alone finds 0.36 (90% range 0.24 to 0.48), searching with the written description alone finds 0.76 (0.64 to 0.88), and the two fused find 0.52 (0.36 to 0.68). The fused search beat random by the margin fixed in advance, but barely. Photo search alone is no better than random here, because damage is a small part of a 600 px photo, and the written description does most of the work. With only 5 questions and one photo set, treat this as a direction, not a guarantee. Also, 20 of the 40 photos were in the damage model's training or validation set, and the written descriptions are built from what that model found, so the description search may do better here than it would on new photos.
 
 ## Evaluation 3: synthetic fusion
 
@@ -83,11 +87,11 @@ Design (nuScenes only):
 3. Run the pipeline.
 4. Verify against the known placement: detected defect box position, `in_road`, and `near_objects`.
 
-Pass criteria and thresholds (box IoU, distance tolerance) are defined in the G brief and tuned in config only. Report separately: detection rate versus distance (this gives the effective detection range), and false-positive rate on non-road tiles. Use of RDD2022 patches is local; no pasted images are published until the RDD2022 license is verified.
+Pass criteria and thresholds (box IoU, distance tolerance) were set in the G brief ([archive/agents/G-eval-data.md](archive/agents/G-eval-data.md)) and live in `configs/eval_fusion.yaml`. Report separately: detection rate versus distance (this gives the effective detection range), and false-positive rate on non-road tiles. Use of RDD2022 patches is local; no pasted images are published until the RDD2022 license is verified.
 
 ## Known confounds to report honestly
 
-In v1.0-mini, night and Singapore location are perfectly correlated, there are no rainy frames, and v1.0-mini is for pipeline validation. Evaluation on v1.0-full resolves this. Report confidence intervals or multiple seeds where cheap.
+In v1.0-mini, night and Singapore location are perfectly correlated, there are no rainy frames, and v1.0-mini is for pipeline validation. Evaluation on v1.0-full resolves this. Report confidence intervals or multiple seeds where cheap. The 404 mini frames come from 10 scenes, so they are not independent: the 90% ranges in `eval/results.json` assume they are and are too narrow. The chosen classifier run was picked using the same 404 frames its alert count is reported on, so that count is not a held-out result.
 
 ## Reporting format
 

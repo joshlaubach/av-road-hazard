@@ -838,3 +838,16 @@ button.primary {
   font-size: 13px;
   margin: 8px 16px 24px;
 }
+
+.demo-banner:empty {
+  padding: 0;
+  border: 0;
+}
+
+.demo-banner {
+  padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-bottom: 1px solid var(--warn);
+  font-size: 15px;
+}

@@ -184,6 +184,52 @@ def test_the_readme_table_states_the_headline_numbers_from_the_results() -> None
         assert expected in table, expected
 
 
+def _row(table: str, measure: str) -> str:
+    """The result cell of the table row whose measure starts with the given text."""
+    (line,) = [line for line in table.splitlines() if line.startswith(f"| {measure}")]
+    return line.split(" | ")[1]
+
+
+def test_the_alert_row_names_every_run_and_gives_no_range() -> None:
+    # One training run per setting, chosen on the same 404 frames from 10 scenes: a range that
+    # treats frames as independent tries would look more certain than the design allows.
+    alerts = _row(render_readme_table(_results()), "False alarms on 404 nuScenes")
+    assert "baseline 0.198 (80 alerts)" in alerts
+    assert "hn2-repeat10 0.131 (53 alerts, chosen)" in alerts
+    assert "90% range" not in alerts and "no range is given" in alerts
+
+
+def test_the_review_and_range_rows_state_their_limits() -> None:
+    table = render_readme_table(_results())
+    review = _row(table, "Flagged nuScenes tiles that one reviewer")
+    assert "90% range" not in review and "cannot be re-checked" in review
+    assert "Illustration only" in _row(table, "Pasted-patch test: found rate by how wide")
+
+
+def test_the_answer_row_reports_unanswerable_questions_invented_ids_and_escalations() -> None:
+    def config(correct: int, cited: int, invented: int) -> dict[str, Any]:
+        return {"answerable": 23, "answerable_all_citations_correct": correct,
+                "unanswerable": 13, "unanswerable_cited_a_photo": cited,
+                "answers_with_an_invented_id": invented,
+                "cost_usd_per_question": 0.00017}  # fmt: skip
+
+    results = _results()
+    results["answers"] = {
+        "questions": 36,
+        "retrieved_per_question": 5,
+        "configurations": {
+            "small alone": config(22, 9, 0),
+            "small then big": {**config(22, 9, 0), "escalated": 0},
+            "local": config(23, 6, 3),
+        },
+    }
+    answers = _row(render_readme_table(results), "Written answers (RAG)")
+    for expected in ("small alone: 22 of 23", "local: 23 of 23", "small alone: 9 of 13",
+                     "local: 6 of 13", "local: 3", "small alone: $0.00017", "larger model 0 times",
+                     "a valid citation does not show that the answer is true"):  # fmt: skip
+        assert expected in answers, expected
+
+
 def test_the_table_is_swapped_into_the_readme_between_its_markers() -> None:
     text = f"intro\n{README_START}\nold\n{README_END}\noutro\n"
     out = update_readme(text, "NEW")

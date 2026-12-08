@@ -2,7 +2,7 @@ Purpose: operational workflow for coding agents on av-road-hazard: lanes, sprint
 
 # Agent workflow
 
-Sources: [BUILD_PLAN.md](../BUILD_PLAN.md) sections 0, 1, 6; [ENGINEERING.md](../ENGINEERING.md); [AGENTS.md](../AGENTS.md).
+Sources: [BUILD_PLAN.md](archive/BUILD_PLAN.md) sections 0, 1, 6; [ENGINEERING.md](../ENGINEERING.md); [AGENTS.md](../AGENTS.md).
 
 ## Constraint behind the plan
 
@@ -19,7 +19,7 @@ Work is planned for several agents in parallel, but the available plans are one 
 
 ## Sprint table
 
-The full sprint table (lanes per sprint, days, and what the owner's machine does) is in [BUILD_PLAN.md](../BUILD_PLAN.md) section 1; it is the single copy.
+The full sprint table (lanes per sprint, days, and what the owner's machine does) is in [BUILD_PLAN.md](archive/BUILD_PLAN.md) section 1; it is the single copy.
 
 The owner's machine runs downloads, training, and evaluation in the background at no token cost; launch them early. If a sprint overruns, cut in this order: React polish, Claude/LLaMA toggle UI (keep the config switch), v1.0-full evaluation. <!-- F:A-02 --> <!-- F:R-12 -->
 
@@ -29,7 +29,7 @@ Open items before agents start: push access to create the remote; RDD2022 licens
 
 ## Session start checklist
 
-1. Read your brief in `docs/agents/`.
+1. Read your brief in `docs/archive/agents/`.
 2. Read `fusion/schema.py` once it exists.
 3. Read `docs/OPEN_QUESTIONS.md` for blockers.
 4. Confirm branch `agent/<workstream>`.
@@ -39,7 +39,7 @@ One workstream per session; fresh sessions instead of long ones; each agent gets
 
 ## Brief assembly
 
-Each brief in `docs/agents/` is self-contained and has the same 16 headings (lane, sprint and dependencies, goal, owned paths, inputs, outputs, contract references, ordered task list, tests, done criteria, pitfalls, debugging hints, token-saving notes, skills to load, PR checklist, reviewer lane). Inputs name exact source files and pinned SHAs from [SOURCE_REPOS.md](SOURCE_REPOS.md). Suggested skills per brief are placeholders; the maintainer's coding skills are not enumerated yet, and briefs carry "Skills to load: owner to fill in". Placeholder suggestions: a frontend-design skill (non-templated UI styling) and a dataviz skill (charts) for workstream F. The docs/pptx/xlsx/pdf skills are irrelevant to this repo. <!-- F:A-13 --> <!-- F:U-14 -->
+Each brief in `docs/archive/agents/` is self-contained and has the same 16 headings (lane, sprint and dependencies, goal, owned paths, inputs, outputs, contract references, ordered task list, tests, done criteria, pitfalls, debugging hints, token-saving notes, skills to load, PR checklist, reviewer lane). Inputs name exact source files and pinned SHAs from [SOURCE_REPOS.md](SOURCE_REPOS.md). Suggested skills per brief are placeholders; the maintainer's coding skills are not enumerated yet, and briefs carry "Skills to load: owner to fill in". Placeholder suggestions: a frontend-design skill (non-templated UI styling) and a dataviz skill (charts) for workstream F. The docs/pptx/xlsx/pdf skills are irrelevant to this repo. <!-- F:A-13 --> <!-- F:U-14 -->
 
 ## Branches, PRs, protection
 
@@ -68,7 +68,7 @@ Every PR is reviewed by the other tool, using the checklist in ENGINEERING.md se
 
 ## Commit trailers
 
-Follow each tool's attribution requirement: the Claude session adds `Co-Authored-By` and a session link; Codex has its own. Use conventional commits. <!-- F:A-11 -->
+The Claude session adds no `Co-Authored-By` trailer unless the owner asks for one (owner decision, 2026-12-07); Codex follows its own attribution requirement. The README's "How this was built" section records AI assistance. Use conventional commits. <!-- F:A-11 -->
 
 ## Handoff notes
 

@@ -17,10 +17,10 @@ def test_config_defaults_and_seed() -> None:
 def test_env_overrides(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """Environment variables override YAML values, including the boolean USE_STUBS."""
     monkeypatch.setenv("USE_STUBS", "0")
-    monkeypatch.setenv("LLM_BACKEND", "claude")
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen2.5:14b")
     cfg = load_config()
     assert cfg["pipeline"]["use_stubs"] is False
-    assert cfg["llm"]["backend"] == "claude"
+    assert cfg["llm"]["ollama_model"] == "qwen2.5:14b"
 
 
 def test_json_log_carries_request_id() -> None:
